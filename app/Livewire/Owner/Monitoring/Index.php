@@ -243,10 +243,14 @@ class Index extends Component
                         return;
                     }
 
-                    $query->where(
-                        'status',
-                        $this->status
-                    );
+                    $query->where('status', $this->status);
+
+if (in_array($this->status, ['planning', 'on_progress'], true)) {
+    $query->where(function (Builder $query): void {
+        $query->whereNull('end_date')
+            ->orWhereDate('end_date', '>=', today());
+    });
+}
                 }
             )
             ->when(

@@ -84,12 +84,25 @@
 >
     <div class="relative aspect-[4/3] overflow-hidden bg-slate-100">
         @if ($photoUrl)
-            <a
-                href="{{ $photoUrl }}"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="block h-full w-full"
-                title="Buka foto dokumentasi"
+            <button
+                type="button"
+                x-data
+                x-on:click="$dispatch('open-documentation-preview', { ...$el.dataset })"
+                data-image="{{ $photoUrl }}"
+                data-title="{{ $title }}"
+                data-category="{{ $category['label'] }}"
+                data-description="{{ $documentation->description ?: 'Tidak ada keterangan tambahan.' }}"
+                data-date="{{ $date }}"
+                data-time="{{ $time ? $time . ' WIB' : '' }}"
+                data-uploader="{{ auth()->user()->name }}"
+                data-project="{{ $projectLabel }}"
+                data-project-code="{{ $documentation->project?->project_code }}"
+                data-task="{{ $documentation->task?->title }}"
+                data-task-code="{{ $documentation->task?->task_code }}"
+                data-report="{{ $documentation->dailyReport?->report_number }}"
+                data-location="{{ $location }}"
+                class="block h-full w-full cursor-pointer"
+                aria-label="Buka pratinjau foto {{ $title }}"
             >
                 <img
                     src="{{ $photoUrl }}"
@@ -97,7 +110,7 @@
                     loading="lazy"
                     class="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                 >
-            </a>
+            </button>
         @else
             <div
                 class="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 px-4 text-center text-slate-400"

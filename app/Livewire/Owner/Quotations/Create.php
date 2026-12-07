@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Livewire\Component;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class Create extends Component
@@ -39,7 +40,7 @@ class Create extends Component
             'description' => '',
             'qty' => 1,
             'unit' => '',
-            'price' => 0,
+            'price' => null,
         ],
     ];
 
@@ -229,7 +230,7 @@ class Create extends Component
             'description' => '',
             'qty' => 1,
             'unit' => '',
-            'price' => 0,
+            'price' => null,
         ];
     }
 
@@ -303,7 +304,14 @@ public function getGrandTotalProperty(): float
             403
         );
 
-        $validated = $this->validate();
+        try {
+            $validated = $this->validate();
+        } catch (ValidationException $exception) {
+            $this->setErrorBag($exception->validator->errors());
+            $this->dispatch('quotation-save-failed');
+
+            return;
+        }
 
         $client = Client::query()
             ->whereIn('status', [
@@ -320,6 +328,7 @@ public function getGrandTotalProperty(): float
 
             return;
         }
+        $this->dispatch('quotation-save-failed');
 
 
         try {

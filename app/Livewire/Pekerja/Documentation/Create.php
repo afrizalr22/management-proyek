@@ -303,6 +303,12 @@ class Create extends Component
                         );
                     }
 
+                    $blocker = $assignment->workScheduleBlocker();
+
+                    if ($blocker !== null) {
+                        throw new RuntimeException($blocker);
+                    }
+
                     if (
                         ! in_array(
                             $task->status,

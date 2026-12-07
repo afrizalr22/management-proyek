@@ -4,6 +4,32 @@
     'totalQuantity' => 0,
 ])
 
+@php
+    $defaultUnitGroups = [
+        'Umum' => [
+        'unit' => 'Unit', 'pcs' => 'Pcs', 'set' => 'Set',
+        'lot' => 'Lot', 'ls' => 'Ls (Lump Sum)', 'buah' => 'Buah',
+        'pasang' => 'Pasang', 'paket' => 'Paket',
+        ],
+        'Ukuran dan berat' => [
+        'meter' => 'Meter (m)', 'm2' => 'Meter persegi (m²)',
+        'm3' => 'Meter kubik (m³)', 'cm' => 'Sentimeter (cm)',
+        'mm' => 'Milimeter (mm)', 'kg' => 'Kilogram (kg)',
+        'ton' => 'Ton', 'liter' => 'Liter',
+        ],
+        'Material dan kemasan' => [
+        'batang' => 'Batang', 'lembar' => 'Lembar',
+        'sak' => 'Sak', 'dus' => 'Dus', 'roll' => 'Roll',
+        'pail' => 'Pail', 'drum' => 'Drum',
+        ],
+        'Tenaga kerja, waktu, dan angkutan' => [
+        'orang' => 'Orang', 'oh' => 'Orang-hari (OH)',
+        'jam' => 'Jam', 'hari' => 'Hari', 'minggu' => 'Minggu',
+        'bulan' => 'Bulan', 'rit' => 'Rit',
+        ],
+    ];
+@endphp
+
 <x-ui.info-card>
     <div class="p-5 sm:p-6 lg:p-8">
 
@@ -153,12 +179,14 @@
 
                             <input
                                 id="item-qty-{{ $index }}"
-                                type="number"
+                                type="text"
+                                x-on:input.capture="
+                                    const [angka, ...desimal] = $event.target.value.replace(/[^0-9.]/g, '').split('.')
+                                    $event.target.value = desimal.length ? angka + '.' + desimal.join('') : angka
+                                "
                                 wire:model.live.debounce.300ms="items.{{ $index }}.qty"
-                                min="0.01"
-                                step="0.01"
                                 inputmode="decimal"
-                                class="block min-h-12 w-full rounded-xl border bg-white px-4 py-3 text-sm text-gray-900 outline-none transition focus:ring-4
+                                class="block min-h-12 w-full rounded-xl border bg-white px-4 py-3 text-sm text-gray-900 outline-none transition focus:ring-4 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none
                                     @error("items.$index.qty")
                                         border-red-400 focus:border-red-500 focus:ring-red-100
                                     @else
@@ -182,32 +210,109 @@
                                 Satuan
                                 <span class="text-red-500">*</span>
                             </label>
+                        @php
+                            $unitField = "items.$index.unit";
+                            $unitGroups = $defaultUnitGroups;
+                            $unitLabels = array_merge(...array_values($unitGroups));
 
-                            <select
+                            $savedUnit = $item['unit'] ?? '';
+
+                            if ($savedUnit !== '' && !isset($unitLabels[$savedUnit])) {
+                                $unitGroups['Satuan tersimpan'] = [$savedUnit => $savedUnit];
+                                $unitLabels[$savedUnit] = $savedUnit;
+                            }
+                        @endphp
+
+                        <div
+                            class="relative"
+                            x-data="{
+                                open: false,
+                                search: '',
+                                field: @js($unitField),
+                                labels: @js($unitLabels),
+
+                                matches(value, label) {
+                                    const keyword = this.search.trim().toLowerCase()
+                                    return `${value} ${label}`.toLowerCase().includes(keyword)
+                                }
+                            }"
+                            x-on:click.outside="open = false"
+                            x-on:keydown.escape.stop="if (open) { open = false; $refs.trigger.focus() }"
+                        >
+                            <button
+                                type="button"
                                 id="item-unit-{{ $index }}"
-                                wire:model="items.{{ $index }}.unit"
-                                class="block min-h-12 w-full rounded-xl border bg-white px-4 py-3 text-sm text-gray-900 outline-none transition focus:ring-4
-                                    @error("items.$index.unit")
-                                        border-red-400 focus:border-red-500 focus:ring-red-100
-                                    @else
-                                        border-gray-300 focus:border-blue-500 focus:ring-blue-100
-                                    @enderror"
+                                x-ref="trigger"
+                                x-on:click="
+                                    open = !open
+                                    if (open) {
+                                        search = ''
+                                        $nextTick(() => $refs.unitSearch.focus())
+                                    }
+                                "
+                                x-bind:aria-expanded="open"
+                                aria-controls="item-unit-options-{{ $index }}"
+                                @class([
+                                    'flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border bg-white px-3 py-2 text-left text-sm outline-none transition hover:border-blue-400 focus:ring-4',
+                                    'border-red-400 focus:ring-red-100' => $errors->has($unitField),
+                                    'border-gray-300 focus:ring-blue-100' => !$errors->has($unitField),
+                                ])
                             >
-                                <option value="">
-                                    Pilih satuan
-                                </option>
+                                <span x-text="labels[$wire.$get(field)] || 'Pilih satuan'"></span>
 
-                                <option value="unit">Unit</option>
-                                <option value="pcs">Pcs</option>
-                                <option value="set">Set</option>
-                                <option value="lot">Lot</option>
-                                <option value="meter">Meter</option>
-                                <option value="m2">m²</option>
-                                <option value="m3">m³</option>
-                                <option value="kg">Kg</option>
-                                <option value="hari">Hari</option>
-                                <option value="orang">Orang</option>
-                            </select>
+                                <svg class="h-4 w-4 shrink-0 text-gray-400" viewBox="0 0 24 24"
+                                    fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" />
+                                </svg>
+                            </button>
+
+                            <div
+                                id="item-unit-options-{{ $index }}"
+                                x-show="open"
+                                x-cloak
+                                class="absolute left-0 z-30 mt-2 max-h-64 w-full min-w-48 overflow-y-auto rounded-xl border border-gray-200 bg-white p-2 shadow-lg"
+                            >
+                            <div class="sticky top-0 z-10 bg-white pb-2">
+                                <input
+                                    type="search"
+                                    x-ref="unitSearch"
+                                    x-model="search"
+                                    x-on:keydown.enter.prevent
+                                    placeholder="Cari satuan..."
+                                    aria-label="Cari satuan"
+                                    class="block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-blue-500"
+                                >
+                            </div>
+
+                            <p
+                                x-show="!Object.entries(labels).some(([value, label]) => matches(value, label))"
+                                class="px-2 py-3 text-sm text-gray-500"
+                            >
+                                Satuan tidak ditemukan.
+                            </p>
+                                @foreach ($unitGroups as $group => $options)
+                                    <p class="px-2 pb-1 pt-2 text-xs font-semibold text-gray-500"
+                                        x-show="Object.entries(@js($options)).some(([value, label]) => matches(value, label))">
+                                        {{ $group }}
+                                    </p>
+
+                                    @foreach ($options as $value => $label)
+                                        <button
+                                            type="button"
+                                            data-value="{{ $value }}"
+                                            x-show="matches($el.dataset.value, @js($label))"
+                                            x-on:click="$wire.$set(field, $el.dataset.value, false); open = false; $refs.trigger.focus()"
+                                            x-bind:aria-pressed="$wire.$get(field) === $el.dataset.value"
+                                            x-bind:class="{ 'bg-blue-50 text-blue-700': $wire.$get(field) === $el.dataset.value }"
+                                            class="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-2 text-left text-sm hover:bg-blue-50 focus:bg-blue-50"
+                                        >
+                                            <span>{{ $label }}</span>
+                                            <span x-show="$wire.$get(field) === $el.dataset.value" aria-hidden="true">✓</span>
+                                        </button>
+                                    @endforeach
+                                @endforeach
+                            </div>
+                        </div>
 
                             @error("items.$index.unit")
                                 <p class="mt-2 text-sm text-red-600">
@@ -233,13 +338,12 @@
 
                                 <input
                                     id="item-price-{{ $index }}"
-                                    type="number"
+                                    type="text"
+                                    x-on:input.capture="$event.target.value = $event.target.value.replace(/[^0-9]/g, '')"
                                     wire:model.live.debounce.300ms="items.{{ $index }}.price"
-                                    min="0"
-                                    step="1"
                                     inputmode="numeric"
                                     placeholder="0"
-                                    class="block min-h-12 w-full rounded-r-xl border bg-white px-4 py-3 text-right text-sm text-gray-900 outline-none transition focus:ring-4
+                                    class="block min-h-12 w-full rounded-r-xl border bg-white px-4 py-3 text-right text-sm text-gray-900 outline-none transition focus:ring-4 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none
                                         @error("items.$index.price")
                                             border-red-400 focus:border-red-500 focus:ring-red-100
                                         @else

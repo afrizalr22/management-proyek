@@ -292,28 +292,13 @@
     </x-ui.table>
 
     @if ($invoices->hasPages())
-        <div class="rounded-xl border border-gray-200 bg-white px-4 py-4">
-            {{ $invoices->links() }}
-        </div>
-    @endif
-
+    <div class="rounded-xl border border-gray-200 bg-white px-4 py-4">
+        {{ $invoices->links() }}
+    </div>
+@elseif ($invoices->total() > 0)
     <p class="px-2 text-sm text-gray-500">
-        @if ($invoices->total() > 0)
-            Menampilkan
-            <span class="font-medium text-gray-700">
-                {{ $invoices->firstItem() }}
-            </span>
-            sampai
-            <span class="font-medium text-gray-700">
-                {{ $invoices->lastItem() }}
-            </span>
-            dari
-            <span class="font-medium text-gray-700">
-                {{ $invoices->total() }}
-            </span>
-            Invoice
-        @else
-            Tidak ada Invoice yang ditampilkan
-        @endif
+        Menampilkan {{ $invoices->firstItem() }} sampai {{ $invoices->lastItem() }}
+        dari {{ $invoices->total() }} invoice
     </p>
+@endif
 </div>

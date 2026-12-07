@@ -1,4 +1,13 @@
-<div class="space-y-6">
+<div
+    class="space-y-6"
+    x-data
+    x-on:quotation-save-failed.window="
+        $nextTick(() => {
+            $el.querySelector('#quotation-validation-summary')
+                ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        })
+    "
+>
 
     {{-- Breadcrumb --}}
     <nav class="flex flex-wrap items-center gap-2 text-sm text-gray-500">
@@ -23,15 +32,24 @@
         :description="$pageDescription"
     />
 
-    {{-- Error penyimpanan --}}
-    @error('save')
-        <div
-            class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-            role="alert"
-        >
-            {{ $message }}
-        </div>
-    @enderror
+    {{-- Ringkasan validasi --}}
+@if ($errors->any())
+    <div
+        id="quotation-validation-summary"
+        class="scroll-mt-6 rounded-xl border border-red-200 bg-red-50 px-5 py-4"
+        role="alert"
+    >
+        <p class="font-semibold text-red-700">
+            Quotation belum dapat disimpan.
+        </p>
+
+        <ul class="mt-2 list-disc space-y-1 pl-5 text-sm text-red-600">
+            @foreach ($errors->all() as $error)
+                <li>{{ $error }}</li>
+            @endforeach
+        </ul>
+    </div>
+@endif
 
     <form
         wire:submit="save"
@@ -68,13 +86,6 @@
                     :subtotal="$subtotal"
                     :grand-total="$grandTotal"
                 />
-
-                <x-owner.quotation.quotation-summary
-                    :items="$items"
-                    :subtotal="$subtotal"
-                    :grand-total="$grandTotal"
-                />
-
                 <x-owner.quotation.quotation-preview />
             </aside>
         </div>
@@ -88,19 +99,7 @@
             >
                 Batal
             </a>
-            @if ($errors->any())
-    <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-4 text-sm text-red-700">
-        <p class="font-semibold">
-            Quotation belum dapat disimpan:
-        </p>
 
-        <ul class="mt-2 list-disc space-y-1 pl-5">
-            @foreach ($errors->all() as $error)
-                <li>{{ $error }}</li>
-            @endforeach
-        </ul>
-    </div>
-@endif
             <button
             type="button"
             wire:click="save"

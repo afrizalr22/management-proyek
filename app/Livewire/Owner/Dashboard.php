@@ -202,7 +202,7 @@ class Dashboard extends Component
             )
             ->orderBy('end_date')
             ->orderByDesc('updated_at')
-            ->limit(8)
+            ->limit(5)
             ->get();
 
         $recentActivities = collect();

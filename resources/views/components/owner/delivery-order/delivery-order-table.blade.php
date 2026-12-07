@@ -254,24 +254,9 @@
     <div class="mt-4 rounded-xl border border-gray-200 bg-white px-4 py-4">
         {{ $deliveryOrders->links() }}
     </div>
+@elseif ($deliveryOrders->total() > 0)
+    <p class="mt-4 px-2 text-sm text-gray-500">
+        Menampilkan {{ $deliveryOrders->firstItem() }} sampai {{ $deliveryOrders->lastItem() }}
+        dari {{ $deliveryOrders->total() }} surat jalan
+    </p>
 @endif
-
-<p class="mt-4 px-2 text-sm text-gray-500">
-    @if ($deliveryOrders->total() > 0)
-        Menampilkan
-        <span class="font-medium text-gray-700">
-            {{ $deliveryOrders->firstItem() }}
-        </span>
-        sampai
-        <span class="font-medium text-gray-700">
-            {{ $deliveryOrders->lastItem() }}
-        </span>
-        dari
-        <span class="font-medium text-gray-700">
-            {{ $deliveryOrders->total() }}
-        </span>
-        Surat Jalan
-    @else
-        Tidak ada Surat Jalan yang ditampilkan
-    @endif
-</p>

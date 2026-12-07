@@ -251,10 +251,4 @@
             />
         </aside>
     </div>
-
-    {{-- Kelola Pekerja --}}
-    <livewire:owner.projects.manage-workers
-        :project="$project"
-        :key="'manage-workers-'.$project->id"
-    />
 </div>

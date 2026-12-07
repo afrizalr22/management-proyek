@@ -10,6 +10,9 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Livewire\Component;
+use App\Models\ProjectWorker;
+use ValidatesWorkerSchedules;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class Create extends Component
@@ -52,6 +55,28 @@ class Create extends Component
     public string $status = 'planning';
 
     public int $progress = 0;
+
+    public array $workerSchedules = [];
+
+    public function addWorkerSchedule(): void
+    {
+        $this->workerSchedules[] = [
+            'worker_id' => '',
+            'start_date' => $this->startDate,
+            'end_date' => $this->endDate,
+        ];
+    }
+
+    public function removeWorkerSchedule(int $index): void
+    {
+        unset($this->workerSchedules[$index]);
+
+        $this->resetValidation([
+            "workerSchedules.$index.worker_id",
+            "workerSchedules.$index.start_date",
+            "workerSchedules.$index.end_date",
+        ]);
+    }
 
     public function mount(?Quotation $quotation = null): void
     {
@@ -216,6 +241,21 @@ class Create extends Component
                 'date',
                 'after_or_equal:startDate',
             ],
+            'workerSchedules' => ['array'],
+                'workerSchedules.*' => ['array:worker_id,start_date,end_date'],
+                'workerSchedules.*.worker_id' => ['required', 'integer', 'distinct'],
+                'workerSchedules.*.start_date' => [
+                    'required',
+                    'date_format:Y-m-d',
+                    'after_or_equal:startDate',
+                    'before_or_equal:endDate',
+                ],
+                'workerSchedules.*.end_date' => [
+                    'required',
+                    'date_format:Y-m-d',
+                    'after_or_equal:workerSchedules.*.start_date',
+                    'before_or_equal:endDate',
+                ],
         ];
     }
 
@@ -305,6 +345,14 @@ class Create extends Component
 
             'endDate.after_or_equal' =>
                 'Tanggal selesai tidak boleh sebelum tanggal mulai.',
+            'workerSchedules.*.worker_id.required' => 'Pekerja wajib dipilih.',
+                'workerSchedules.*.worker_id.distinct' => 'Pekerja ini sudah dipilih pada baris lain.',
+                'workerSchedules.*.start_date.required' => 'Tanggal mulai penempatan wajib diisi.',
+                'workerSchedules.*.start_date.after_or_equal' => 'Penempatan tidak boleh dimulai sebelum Project.',
+                'workerSchedules.*.start_date.before_or_equal' => 'Tanggal mulai penempatan melewati tanggal selesai Project.',
+                'workerSchedules.*.end_date.required' => 'Tanggal selesai penempatan wajib diisi.',
+                'workerSchedules.*.end_date.after_or_equal' => 'Tanggal selesai penempatan tidak boleh sebelum tanggal mulai.',
+                'workerSchedules.*.end_date.before_or_equal' => 'Tanggal selesai penempatan melewati tanggal selesai Project.',
         ];
     }
 
@@ -365,6 +413,7 @@ class Create extends Component
                  * Data penting diambil kembali dari database
                  * agar tidak dapat dimanipulasi melalui browser.
                  */
+                $this->validateWorkerSchedules($validated['workerSchedules']);
                 $projectCode = $this->generateProjectCode();
 
                 $project = Project::create([
@@ -399,6 +448,17 @@ class Create extends Component
                     'status' => 'planning',
                 ]);
 
+                foreach ($validated['workerSchedules'] as $schedule) {
+                    ProjectWorker::create([
+                        'project_id' => $project->id,
+                        'worker_id' => $schedule['worker_id'],
+                        'assigned_by' => Auth::id(),
+                        'status' => 'active',
+                        'scheduled_start_date' => $schedule['start_date'],
+                        'scheduled_end_date' => $schedule['end_date'],
+                    ]);
+                }
+
                 $quotation->update([
                     'project_id' => $project->id,
                 ]);
@@ -421,6 +481,8 @@ class Create extends Component
                 ],
                 navigate: true
             );
+        } catch (ValidationException $exception) {
+            throw $exception;
         } catch (\RuntimeException $exception) {
             $message = match ($exception->getMessage()) {
                 'quotation_not_found' =>
@@ -444,6 +506,69 @@ class Create extends Component
                 'save',
                 'Project gagal disimpan. Silakan periksa data dan coba kembali.'
             );
+        }
+    }
+
+    private function validateWorkerSchedules(array $schedules): void
+    {
+        if ($schedules === []) {
+            return;
+        }
+
+        $workers = User::query()
+            ->role('pekerja')
+            ->where('status', 'active')
+            ->whereIn('id', array_column($schedules, 'worker_id'))
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get(['id', 'name'])
+            ->keyBy('id');
+
+        foreach ($schedules as $index => $schedule) {
+            $field = "workerSchedules.$index.worker_id";
+            $worker = $workers->get((int) $schedule['worker_id']);
+
+            if (!$worker) {
+                throw ValidationException::withMessages([
+                    $field => 'Pilih Pekerja yang masih berstatus aktif.',
+                ]);
+            }
+
+            $conflict = DB::table('project_workers')
+                ->join('projects', 'projects.id', '=', 'project_workers.project_id')
+                ->where('project_workers.worker_id', $worker->id)
+                ->where('project_workers.status', 'active')
+                ->whereIn('projects.status', ['planning', 'on_progress'])
+                ->whereRaw(
+                    'COALESCE(project_workers.scheduled_start_date, projects.start_date) <= ?',
+                    [$schedule['end_date']]
+                )
+                ->where(function ($query) use ($schedule): void {
+                    $query->whereRaw(
+                        'COALESCE(project_workers.scheduled_end_date, projects.end_date) >= ?',
+                        [$schedule['start_date']]
+                    )->orWhereRaw(
+                        'COALESCE(project_workers.scheduled_end_date, projects.end_date) IS NULL'
+                    );
+                })
+                ->lockForUpdate()
+                ->first([
+                    'projects.project_name',
+                    DB::raw('COALESCE(project_workers.scheduled_start_date, projects.start_date) as schedule_start'),
+                    DB::raw('COALESCE(project_workers.scheduled_end_date, projects.end_date) as schedule_end'),
+                ]);
+
+            if ($conflict) {
+                throw ValidationException::withMessages([
+                    $field => sprintf(
+                        '%s sudah dijadwalkan di %s pada %s sampai %s.',
+                        $worker->name,
+                        $conflict->project_name,
+                        $conflict->schedule_start,
+                        $conflict->schedule_end ?? 'tanggal akhir belum ditentukan'
+                    ),
+                ]);
+            }
         }
     }
 
@@ -522,7 +647,11 @@ class Create extends Component
                 'name',
                 'email',
             ]);
-
+        $workers = User::query()
+            ->role('pekerja')
+            ->where('status', 'active')
+            ->orderBy('name')
+            ->get(['id', 'name']);
         $selectedClient = $this->clientId
             ? $clients->firstWhere(
                 'id',
@@ -533,6 +662,7 @@ class Create extends Component
         return view('livewire.owner.projects.create', [
             'clients' => $clients,
             'mandors' => $mandors,
+            'workers' => $workers,
             'selectedClient' => $selectedClient,
         ]);
     }

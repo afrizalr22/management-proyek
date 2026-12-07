@@ -330,6 +330,12 @@ class Create extends Component
                     );
                 }
 
+                $blocker = $activeAssignment->workScheduleBlocker();
+
+                    if ($blocker !== null) {
+                        throw new RuntimeException($blocker);
+                }
+
                 if ($task->status !== 'in_progress') {
                     throw new RuntimeException(
                         'Task sudah dilaporkan, sedang direvisi, belum dimulai, atau telah ditutup. Muat ulang halaman untuk melihat status terbaru.'

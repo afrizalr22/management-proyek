@@ -24,47 +24,172 @@
         <div class="space-y-6">
 
             {{-- Client --}}
-            <div>
-                <label
-                    for="clientId"
-                    class="mb-2 block text-sm font-semibold text-gray-700"
+    <div
+        x-data="{
+            open: false,
+            search: '',
+            selectedId: $wire.entangle('clientId').live,
+
+            clients: @js(
+                collect($clients)->map(fn ($client) => [
+                    'id' => $client->id,
+                    'label' => $client->company_name
+                        . ' — '
+                        . $client->contact_person,
+                ])->values()
+            ),
+
+            get selectedLabel() {
+                const client = this.clients.find(
+                    client => String(client.id) === String(this.selectedId)
+                );
+
+                return client ? client.label : 'Pilih client';
+            },
+
+            get filteredClients() {
+                const keyword = this.search.trim().toLowerCase();
+
+                return this.clients.filter(client =>
+                    client.label.toLowerCase().includes(keyword)
+                );
+            },
+
+            toggle() {
+                if (this.open) {
+                    this.open = false;
+                    return;
+                }
+
+                this.search = '';
+                this.open = true;
+
+                this.$nextTick(() => this.$refs.clientSearch.focus());
+            },
+
+            choose(client) {
+                this.selectedId = client.id;
+                this.open = false;
+                this.search = '';
+
+                this.$refs.clientButton.focus();
+            }
+        }"
+        @click.outside="open = false"
+        @keydown.escape.prevent.stop="
+            open = false;
+            $refs.clientButton.focus();
+        "
+        class="relative"
+    >
+        <label
+            for="clientId"
+            class="mb-2 block text-sm font-semibold text-gray-700"
+        >
+            Client
+            <span class="text-red-500">*</span>
+        </label>
+
+        {{-- Kolom pilihan client --}}
+        <button
+            id="clientId"
+            x-ref="clientButton"
+            type="button"
+            @click="toggle()"
+            :aria-expanded="open.toString()"
+            aria-controls="quotation-client-dropdown"
+            @class([
+                'flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border bg-white px-4 py-3 text-left text-sm outline-none transition focus:ring-4',
+                'border-red-400 focus:border-red-500 focus:ring-red-100' => $errors->has('clientId'),
+                'border-gray-300 focus:border-blue-500 focus:ring-blue-100' => ! $errors->has('clientId'),
+            ])
+        >
+            <span
+                x-text="selectedLabel"
+                :class="selectedId ? 'text-gray-900' : 'text-gray-400'"
+                class="truncate"
+            ></span>
+
+            <svg
+                class="h-5 w-5 shrink-0 text-gray-400 transition-transform"
+                :class="{ 'rotate-180': open }"
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 20 20"
+                fill="currentColor"
+                aria-hidden="true"
+            >
+                <path
+                    fill-rule="evenodd"
+                    d="M5.22 7.22a.75.75 0 0 1 1.06 0L10 10.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.28a.75.75 0 0 1 0-1.06Z"
+                    clip-rule="evenodd"
+                />
+            </svg>
+        </button>
+
+        {{-- Dropdown: pencarian dan pilihan dalam satu komponen --}}
+        <div
+            id="quotation-client-dropdown"
+            x-show="open"
+            x-cloak
+            class="absolute left-0 right-0 z-50 mt-2 overflow-hidden
+                rounded-xl border border-gray-200 bg-white shadow-lg"
+        >
+            <div class="border-b border-gray-100 p-3">
+                <input
+                    x-ref="clientSearch"
+                    x-model="search"
+                    type="search"
+                    placeholder="Cari perusahaan atau contact person..."
+                    aria-label="Cari client"
+                    autocomplete="off"
+                    class="block w-full rounded-lg border border-gray-300
+                        px-3 py-2 text-sm outline-none
+                        focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 >
-                    Client
-                    <span class="text-red-500">*</span>
-                </label>
-
-                <select
-                    id="clientId"
-                    wire:model.live="clientId"
-                    class="block min-h-12 w-full rounded-xl border bg-white px-4 py-3 text-sm text-gray-900 outline-none transition focus:ring-4
-                        @error('clientId')
-                            border-red-400 focus:border-red-500 focus:ring-red-100
-                        @else
-                            border-gray-300 focus:border-blue-500 focus:ring-blue-100
-                        @enderror"
-                >
-                    <option value="">
-                        Pilih client
-                    </option>
-
-                    @foreach ($clients as $client)
-                        <option value="{{ $client->id }}">
-                            {{ $client->company_name }}
-                            — {{ $client->contact_person }}
-                        </option>
-                    @endforeach
-                </select>
-
-                @error('clientId')
-                    <p class="mt-2 text-sm text-red-600">
-                        {{ $message }}
-                    </p>
-                @else
-                    <p class="mt-2 text-xs text-gray-500">
-                        Hanya client berstatus Lead atau Aktif yang dapat dipilih.
-                    </p>
-                @enderror
             </div>
+
+            <div class="max-h-60 overflow-y-auto p-1">
+                <template
+                    x-for="client in filteredClients"
+                    :key="client.id"
+                >
+                    <button
+                        type="button"
+                        @click="choose(client)"
+                        :aria-pressed="
+                            (String(selectedId) === String(client.id)).toString()
+                        "
+                        :class="
+                            String(selectedId) === String(client.id)
+                                ? 'bg-blue-50 font-semibold text-blue-700'
+                                : 'text-gray-700 hover:bg-gray-100'
+                        "
+                        class="block w-full rounded-lg px-3 py-2.5
+                            text-left text-sm focus:outline-none
+                            focus:ring-2 focus:ring-inset focus:ring-blue-500"
+                        x-text="client.label"
+                    ></button>
+                </template>
+
+                <p
+                    x-show="filteredClients.length === 0"
+                    class="px-3 py-4 text-center text-sm text-gray-500"
+                >
+                    Client tidak ditemukan.
+                </p>
+            </div>
+        </div>
+
+        @error('clientId')
+            <p class="mt-2 text-sm text-red-600">
+                {{ $message }}
+            </p>
+        @else
+            <p class="mt-2 text-xs text-gray-500">
+                Hanya client berstatus Lead atau Aktif yang dapat dipilih.
+            </p>
+        @enderror
+    </div>
 
             {{-- Nomor dan status --}}
             <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
@@ -126,13 +251,11 @@
                         id="quotationDate"
                         type="date"
                         wire:model.blur="quotationDate"
-                        class="block min-h-12 w-full rounded-xl border bg-white px-4 py-3 text-sm text-gray-900 outline-none transition focus:ring-4
-                            @error('quotationDate')
-                                border-red-400 focus:border-red-500 focus:ring-red-100
-                            @else
-                                border-gray-300 focus:border-blue-500 focus:ring-blue-100
-                            @enderror"
-                    >
+                        @class([
+                        'block min-h-12 w-full rounded-xl border bg-white px-4 py-3 text-sm text-gray-900 outline-none transition focus:ring-4',
+                        'border-red-400 focus:border-red-500 focus:ring-red-100' => $errors->has('quotationDate'),
+                        'border-gray-300 focus:border-blue-500 focus:ring-blue-100' => ! $errors->has('quotationDate'),
+                    ])
 
                     @error('quotationDate')
                         <p class="mt-2 text-sm text-red-600">
@@ -156,13 +279,11 @@
                         type="date"
                         wire:model.blur="validUntil"
                         min="{{ $quotationDate ?: now()->format('Y-m-d') }}"
-                        class="block min-h-12 w-full rounded-xl border bg-white px-4 py-3 text-sm text-gray-900 outline-none transition focus:ring-4
-                            @error('validUntil')
-                                border-red-400 focus:border-red-500 focus:ring-red-100
-                            @else
-                                border-gray-300 focus:border-blue-500 focus:ring-blue-100
-                            @enderror"
-                    >
+                        @class([
+                            'block min-h-12 w-full rounded-xl border bg-white px-4 py-3 text-sm text-gray-900 outline-none transition focus:ring-4',
+                            'border-red-400 focus:border-red-500 focus:ring-red-100' => $errors->has('validUntil'),
+                            'border-gray-300 focus:border-blue-500 focus:ring-blue-100' => ! $errors->has('validUntil'),
+                        ])
 
                     @error('validUntil')
                         <p class="mt-2 text-sm text-red-600">
@@ -311,10 +432,10 @@
             @endif
         </div>
 
-        {{-- Informasi calon proyek --}}
+        {{-- Informasi proyek --}}
         <div class="mt-8 sm:mt-10">
             <h3 class="text-lg font-bold text-gray-900 sm:text-xl">
-                Informasi Calon Proyek
+                Informasi Proyek
             </h3>
 
             <p class="mt-2 text-sm text-gray-500">
@@ -331,7 +452,7 @@
                         for="projectName"
                         class="mb-2 block text-sm font-semibold text-gray-700"
                     >
-                        Nama Calon Proyek
+                        Nama Proyek
                         <span class="text-red-500">*</span>
                     </label>
 
@@ -340,13 +461,11 @@
                         type="text"
                         wire:model.blur="projectName"
                         placeholder="Contoh: Renovasi Gedung Kantor"
-                        class="block min-h-12 w-full rounded-xl border bg-white px-4 py-3 text-sm text-gray-900 outline-none transition focus:ring-4
-                            @error('projectName')
-                                border-red-400 focus:border-red-500 focus:ring-red-100
-                            @else
-                                border-gray-300 focus:border-blue-500 focus:ring-blue-100
-                            @enderror"
-                    >
+                        @class([
+                        'block min-h-12 w-full rounded-xl border bg-white px-4 py-3 text-sm text-gray-900 outline-none transition focus:ring-4',
+                        'border-red-400 focus:border-red-500 focus:ring-red-100' => $errors->has('projectName'),
+                        'border-gray-300 focus:border-blue-500 focus:ring-blue-100' => ! $errors->has('projectName'),
+                    ])
 
                     @error('projectName')
                         <p class="mt-2 text-sm text-red-600">
@@ -369,13 +488,11 @@
                         type="text"
                         wire:model.blur="projectLocation"
                         placeholder="Contoh: Jakarta Selatan"
-                        class="block min-h-12 w-full rounded-xl border bg-white px-4 py-3 text-sm text-gray-900 outline-none transition focus:ring-4
-                            @error('projectLocation')
-                                border-red-400 focus:border-red-500 focus:ring-red-100
-                            @else
-                                border-gray-300 focus:border-blue-500 focus:ring-blue-100
-                            @enderror"
-                    >
+                        @class([
+                            'block min-h-12 w-full rounded-xl border bg-white px-4 py-3 text-sm text-gray-900 outline-none transition focus:ring-4',
+                            'border-red-400 focus:border-red-500 focus:ring-red-100' => $errors->has('projectLocation'),
+                            'border-gray-300 focus:border-blue-500 focus:ring-blue-100' => ! $errors->has('projectLocation'),
+                        ])
 
                     @error('projectLocation')
                         <p class="mt-2 text-sm text-red-600">

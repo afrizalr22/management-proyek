@@ -30,4 +30,6 @@
     <x-pekerja.documentation.documentation-pagination
         :documentations="$documentations"
     />
+
+    <x-mandor.documentations.documentation-preview />
 </div>

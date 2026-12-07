@@ -66,16 +66,13 @@
                     $project->status === 'planning'
                     || $project->status === 'on_progress'
                 )
-                    <button
-                        type="button"
-                        wire:click="$dispatch(
-                            'open-manage-project-workers',
-                            { projectId: {{ $project->id }} }
-                        )"
+                    <a
+                        href="{{ route('owner.projects.edit', ['project' => $project->id]) }}"
+                        wire:navigate
                         class="inline-flex min-h-10 items-center justify-center rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-100"
                     >
                         Kelola Pekerja
-                    </button>
+                    </a>
                 @endif
             </div>
         </div>

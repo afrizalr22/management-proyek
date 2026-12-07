@@ -130,14 +130,20 @@
                         <span class="text-red-500">*</span>
                     </label>
 
+                    @if ($mode === 'create')
+                    <x-owner.project.project-person-picker
+                        id="mandorId"
+                        field="mandorId"
+                        :people="$mandors"
+                        placeholder="Pilih Mandor"
+                    />
+                @else
                     <select
                         id="mandorId"
                         wire:model.live="mandorId"
                         class="w-full rounded-xl border-gray-300 px-4 py-3 focus:border-blue-500 focus:ring-blue-500"
                     >
-                        <option value="">
-                            Pilih Mandor
-                        </option>
+                        <option value="">Pilih Mandor</option>
 
                         @foreach ($mandors as $mandor)
                             <option value="{{ $mandor->id }}">
@@ -145,6 +151,7 @@
                             </option>
                         @endforeach
                     </select>
+                @endif
 
                     @error('mandorId')
                         <p class="mt-2 text-sm text-red-600">

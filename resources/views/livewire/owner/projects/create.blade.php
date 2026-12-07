@@ -114,6 +114,10 @@
                     :selected-client="$selectedClient"
                     :source-quotation="$sourceQuotation"
                 />
+                    <x-owner.project.project-worker-schedules
+                    :worker-schedules="$workerSchedules"
+                    :workers="$workers"
+                />
 
                 <x-owner.project.project-timeline-budget
                     mode="create"
@@ -122,14 +126,19 @@
             </div>
 
             {{-- Bagian kanan --}}
-            <div class="space-y-6">
+                <div class="space-y-6">
+
                 <x-owner.project.project-administrative-note
                     mode="create"
                     :source-quotation="$sourceQuotation"
                 />
+                <x-owner.project.project-worker-summary
+                    :worker-schedules="$workerSchedules"
+                    :workers="$workers"
+                />
+
             </div>
         </div>
-
         {{-- Tombol aksi --}}
         <div
             class="flex flex-col-reverse gap-3 rounded-2xl border border-gray-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"

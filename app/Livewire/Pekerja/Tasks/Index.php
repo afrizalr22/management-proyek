@@ -5,6 +5,7 @@ namespace App\Livewire\Pekerja\Tasks;
 use App\Models\Task;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Url;
@@ -85,17 +86,26 @@ class Index extends Component
                 'Task tidak dapat dimulai karena Project telah selesai atau dibatalkan.'
             );
 
-            $hasActiveAssignment = $project
+            $assignment = $project
                 ->workerAssignments()
                 ->where('worker_id', $worker->id)
                 ->where('status', 'active')
-                ->exists();
+                ->lockForUpdate()
+                ->first();
 
             abort_unless(
-                $hasActiveAssignment,
+                $assignment,
                 403,
                 'Anda tidak memiliki penugasan aktif pada Project ini.'
             );
+
+            $blocker = $assignment->workScheduleBlocker();
+
+            if ($blocker !== null) {
+                throw ValidationException::withMessages([
+                    "startTask.$taskId" => $blocker,
+                ]);
+            }
 
             if ($task->status !== 'assigned') {
                 abort(

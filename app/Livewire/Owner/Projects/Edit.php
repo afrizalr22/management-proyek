@@ -8,12 +8,15 @@ use App\Models\Quotation;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use App\Livewire\Owner\Projects\Concerns\ValidatesWorkerSchedules;
+use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 use RuntimeException;
 use Throwable;
 
 class Edit extends Component
 {
+    use ValidatesWorkerSchedules;
     public Project $project;
 
     public ?Quotation $sourceQuotation = null;
@@ -46,6 +49,28 @@ class Edit extends Component
     public string $startDate = '';
 
     public string $endDate = '';
+
+    public array $workerSchedules = [];
+
+    public function addWorkerSchedule(): void
+        {
+            $this->workerSchedules[] = [
+                'worker_id' => '',
+                'start_date' => $this->startDate,
+                'end_date' => $this->endDate,
+            ];
+        }
+
+        public function removeWorkerSchedule(int $index): void
+        {
+            unset($this->workerSchedules[$index]);
+
+            $this->resetValidation([
+                "workerSchedules.$index.worker_id",
+                "workerSchedules.$index.start_date",
+                "workerSchedules.$index.end_date",
+            ]);
+        }
 
     public function mount(Project $project): void
     {
@@ -124,6 +149,18 @@ class Edit extends Component
             $project->end_date
                 ? $project->end_date->format('Y-m-d')
                 : '';
+        $this->workerSchedules = $project->workerAssignments()
+            ->where('status', 'active')
+            ->orderBy('id')
+            ->get()
+            ->map(fn ($assignment) => [
+                'worker_id' => (int) $assignment->worker_id,
+                'start_date' => $assignment->scheduled_start_date?->format('Y-m-d')
+                    ?? $this->startDate,
+                'end_date' => $assignment->scheduled_end_date?->format('Y-m-d')
+                    ?? $this->endDate,
+            ])
+            ->all();
 
         $this->pageTitle =
             'Edit '.$project->project_name;
@@ -190,6 +227,21 @@ class Edit extends Component
                 'date',
                 'after_or_equal:startDate',
             ],
+            'workerSchedules' => ['array'],
+                'workerSchedules.*' => ['array:worker_id,start_date,end_date'],
+                'workerSchedules.*.worker_id' => ['required', 'integer', 'distinct'],
+                'workerSchedules.*.start_date' => [
+                    'required',
+                    'date_format:Y-m-d',
+                    'after_or_equal:startDate',
+                    'before_or_equal:endDate',
+                ],
+                'workerSchedules.*.end_date' => [
+                    'required',
+                    'date_format:Y-m-d',
+                    'after_or_equal:workerSchedules.*.start_date',
+                    'before_or_equal:endDate',
+                ],
         ];
     }
 
@@ -233,6 +285,15 @@ class Edit extends Component
             'endDate.date' => 'Format tanggal selesai tidak valid.',
 
             'endDate.after_or_equal' => 'Tanggal selesai tidak boleh sebelum tanggal mulai.',
+
+            'workerSchedules.*.worker_id.required' => 'Pekerja wajib dipilih.',
+            'workerSchedules.*.worker_id.distinct' => 'Pekerja ini sudah dipilih pada baris lain.',
+            'workerSchedules.*.start_date.required' => 'Tanggal mulai penempatan wajib diisi.',
+            'workerSchedules.*.start_date.after_or_equal' => 'Penempatan tidak boleh dimulai sebelum Project.',
+            'workerSchedules.*.start_date.before_or_equal' => 'Tanggal mulai penempatan melewati tanggal selesai Project.',
+            'workerSchedules.*.end_date.required' => 'Tanggal selesai penempatan wajib diisi.',
+            'workerSchedules.*.end_date.after_or_equal' => 'Tanggal selesai penempatan tidak boleh sebelum tanggal mulai.',
+            'workerSchedules.*.end_date.before_or_equal' => 'Tanggal selesai penempatan melewati tanggal selesai Project.',
         ];
     }
 
@@ -351,6 +412,10 @@ class Edit extends Component
 
                         return;
                     }
+                    $schedules = $validated['workerSchedules'];
+
+                    $this->validateWorkerSchedules($schedules, $project->id);
+                    $this->saveWorkerSchedules($project, $schedules);
 
                     $project->update([
                         /*
@@ -433,6 +498,8 @@ class Edit extends Component
                     'project' => $this->project->id,
                 ]
             );
+        } catch (ValidationException $exception) {
+            throw $exception;
         } catch (RuntimeException $exception) {
             $message = match (
                 $exception->getMessage()
@@ -453,6 +520,59 @@ class Edit extends Component
                 'save',
                 'Project gagal diperbarui. Silakan periksa data dan coba kembali.'
             );
+        }
+    }
+
+    private function saveWorkerSchedules(Project $project, array $schedules): void
+    {
+        $selectedWorkerIds = array_column($schedules, 'worker_id');
+
+        $assignmentsToEnd = $project->workerAssignments()
+            ->where('status', 'active')
+            ->whereNotIn('worker_id', $selectedWorkerIds)
+            ->lockForUpdate()
+            ->get();
+
+        if ($assignmentsToEnd->isNotEmpty()) {
+            $workerIdsToRemove = $assignmentsToEnd->pluck('worker_id');
+
+            $hasOpenTasks = $project->tasks()
+                ->whereNotIn('status', ['completed', 'cancelled'])
+                ->whereHas(
+                    'workers',
+                    fn ($query) => $query->whereIn('users.id', $workerIdsToRemove)
+                )
+                ->exists();
+
+            if ($hasOpenTasks) {
+                throw ValidationException::withMessages([
+                    'workerSchedules' => 'Pekerja yang masih memiliki Task terbuka tidak dapat dikeluarkan dari tim.',
+                ]);
+            }
+
+            $project->workerAssignments()
+                ->whereKey($assignmentsToEnd->modelKeys())
+                ->update([
+                    'status' => 'inactive',
+                    'ended_at' => now()->toDateString(),
+                ]);
+        }
+
+        foreach ($schedules as $schedule) {
+            $assignment = $project->workerAssignments()->firstOrNew([
+                'worker_id' => $schedule['worker_id'],
+            ]);
+
+            if (!$assignment->exists || $assignment->status !== 'active') {
+                $assignment->assigned_by = Auth::id();
+                $assignment->ended_at = null;
+            }
+
+            $assignment->fill([
+                'status' => 'active',
+                'scheduled_start_date' => $schedule['start_date'],
+                'scheduled_end_date' => $schedule['end_date'],
+            ])->save();
         }
     }
 
@@ -477,6 +597,11 @@ class Edit extends Component
                 'name',
                 'email',
             ]);
+        $workers = User::query()
+                ->role('pekerja')
+                ->where('status', 'active')
+                ->orderBy('name')
+                ->get(['id', 'name', 'email']);
 
         $selectedClient =
             $clients->first();
@@ -485,9 +610,8 @@ class Edit extends Component
             'livewire.owner.projects.edit',
             [
                 'clients' => $clients,
-
                 'mandors' => $mandors,
-
+                'workers' => $workers,
                 'selectedClient' => $selectedClient,
             ]
         );

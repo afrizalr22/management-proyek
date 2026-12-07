@@ -53,7 +53,7 @@
 @endphp
 
 <x-ui.info-card class="h-full">
-    <div class="p-6">
+    <div class="p-6" x-data="{ photoSizeError: '' }">
         <div>
             <h2 class="text-xl font-bold text-gray-900">
                 Informasi Akun
@@ -111,6 +111,18 @@
                     wire:model="photo"
                     accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                     class="hidden"
+
+                    x-on:change.capture="
+                    photoSizeError = ''
+
+                    const file = $event.target.files[0]
+
+                    if (file && file.size > 2 * 1024 * 1024) {
+                        $event.stopImmediatePropagation()
+                        $event.target.value = ''
+                        photoSizeError = 'Ukuran foto profil maksimal 2 MB.'
+                    }
+                "
                 >
             </div>
 
@@ -162,6 +174,14 @@
 
             Memuat foto...
         </div>
+
+        <div
+    x-show="photoSizeError"
+    x-text="photoSizeError"
+    style="display: none"
+    class="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+    role="alert"
+></div>
 
         @error('photo')
             <div

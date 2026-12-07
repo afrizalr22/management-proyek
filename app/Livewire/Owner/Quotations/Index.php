@@ -150,7 +150,7 @@ class Index extends Component
                 fn ($query) => $query
                     ->orderBy('grand_total')
             )
-            ->paginate(10);
+            ->paginate(5);
 
         $statistics = [
             'total' => Quotation::query()->count(),

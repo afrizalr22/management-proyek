@@ -70,6 +70,10 @@
                     :selected-client="$selectedClient"
                     :source-quotation="$sourceQuotation"
                 />
+                <x-owner.project.project-worker-schedules
+                    :worker-schedules="$workerSchedules"
+                    :workers="$workers"
+                />
 
                 <x-owner.project.project-timeline-budget
                     mode="edit"
@@ -82,6 +86,10 @@
                 <x-owner.project.project-administrative-note
                     mode="edit"
                     :source-quotation="$sourceQuotation"
+                />
+                <x-owner.project.project-worker-summary
+                    :worker-schedules="$workerSchedules"
+                    :workers="$workers"
                 />
             </aside>
         </div>

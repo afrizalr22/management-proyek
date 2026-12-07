@@ -147,7 +147,7 @@ class Index extends Component
                 fn (Builder $query) => $query
                     ->orderBy('progress')
             )
-            ->paginate(9);
+            ->paginate(6);
 
         $statistics = [
             'total' => Project::query()->count(),
