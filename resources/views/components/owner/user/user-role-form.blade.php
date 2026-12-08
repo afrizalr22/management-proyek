@@ -85,6 +85,12 @@
                         'selected' => 'border-red-400 bg-red-50 ring-2 ring-red-100',
                         'radio' => 'text-red-600 focus:ring-red-500',
                     ],
+                    'admin' => [
+                        'label' => 'Admin',
+                        'description' => 'Mengelola akun, Client, arsip dokumen, dan rekap jadwal.',
+                        'selected' => 'border-purple-400 bg-purple-50 ring-2 ring-purple-100',
+                        'radio' => 'text-purple-600 focus:ring-purple-500',
+                    ],
                     'mandor' => [
                         'label' => 'Mandor',
                         'description' => 'Mengelola Project dan pekerjaan.',
@@ -98,6 +104,10 @@
                         'radio' => 'text-green-600 focus:ring-green-500',
                     ],
                 ] as $roleValue => $roleOption)
+                @continue(
+                    !auth()->user()?->hasRole('owner')
+                        && in_array($roleValue, ['owner', 'admin'], true)
+                )
                     <label
                         wire:key="user-role-{{ $roleValue }}"
                         @class([

@@ -36,6 +36,7 @@
 
 
                 {{-- Ubah Data --}}
+                @can('update clients')
                 <a
                     href="{{ route(
                         'owner.clients.edit',
@@ -61,7 +62,7 @@
 
                     Ubah Data
                 </a>
-
+                @endcan
             </div>
         </x-slot:actions>
     </x-ui.page-header>

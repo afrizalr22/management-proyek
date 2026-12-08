@@ -77,18 +77,20 @@
                 ])"
                 wire:navigate
             />
-
+            @can('update clients')
             <x-ui.icon-button-edit
                 :href="route('owner.clients.edit', [
                     'client' => $client->id,
                 ])"
                 wire:navigate
             />
-
+            @endcan
+            @can('delete clients')
             <x-ui.icon-button-delete
                 href="#"
                 wire:click.prevent="confirmDelete({{ $client->id }})"
             />
+            @endcan
         </div>
     </td>
 </tr>

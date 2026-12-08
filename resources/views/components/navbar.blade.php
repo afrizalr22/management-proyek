@@ -36,6 +36,16 @@
      * yang sedang dibuka.
      */
     [$sectionLabel, $pageLabel] = match (true) {
+        request()->routeIs('admin.document-archives.*') => [
+            'Administrasi',
+            'Arsip Dokumen',
+        ],
+
+        request()->routeIs('admin.worker-schedules.*') => [
+            'Administrasi',
+            'Rekap Jadwal Pekerja',
+        ],
+
         request()->routeIs('owner.dashboard') => [
             'Utama',
             'Dashboard',

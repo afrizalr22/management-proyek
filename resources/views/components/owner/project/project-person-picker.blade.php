@@ -3,12 +3,15 @@
     'field',
     'people',
     'placeholder',
+    'displayField' => 'name',
+    'live' => false,
+    'allLabel' => null,
 ])
 
 @php
     $options = $people->map(fn ($person) => [
         'id' => (int) $person->id,
-        'name' => $person->name,
+        'name' => $person->{$displayField},
     ])->values()->all();
 @endphp
 
@@ -19,6 +22,7 @@
         search: '',
         field: @js($field),
         options: @js($options),
+        live: @js($live),
 
         get selectedId() {
             return Number(this.$wire.$get(this.field))
@@ -36,7 +40,7 @@
         },
 
         choose(person) {
-            this.$wire.$set(this.field, person.id, false)
+            this.$wire.$set(this.field, person.id, this.live)
             this.close()
             this.$refs.trigger.focus()
         }
@@ -98,6 +102,21 @@
         >
 
         <div class="max-h-56 space-y-1 overflow-y-auto">
+            @if ($allLabel)
+            <button
+                type="button"
+                x-show="search.trim() === ''"
+                x-on:click="
+                    $wire.clearScheduleFilter(field)
+                    close()
+                    $refs.trigger.focus()
+                "
+                x-bind:aria-pressed="selectedId === 0"
+                class="block w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-gray-700 hover:bg-blue-50 focus-visible:bg-blue-50"
+            >
+                {{ $allLabel }}
+            </button>
+        @endif
             <template x-for="person in filteredOptions" :key="person.id">
                 <button
                     type="button"

@@ -103,23 +103,6 @@ Route::middleware(['auth','role:owner',])->group(function () {
 
     Route::get('/profile',Profile::class)->name('owner.profile');
 
-Route::prefix('clients')
-    ->name('owner.clients.')
-    ->group(function () {
-        Route::get('/', ClientsIndex::class)
-            ->name('index');
-
-        Route::get('/create', ClientsCreate::class)
-            ->name('create');
-
-        Route::get('/{client}/edit', ClientsEdit::class)
-            ->whereNumber('client')
-            ->name('edit');
-
-        Route::get('/{client}', ClientsShow::class)
-            ->whereNumber('client')
-            ->name('show');
-    });
 
 Route::prefix('owner/projects')
     ->name('owner.projects.')
@@ -292,6 +275,26 @@ Route::prefix('invoices')
                 ->whereNumber('project')
                 ->name('documentation');
         });
+});
+
+Route::middleware(['auth', 'role:owner|admin'])->group(function (): void {
+    Route::prefix('clients')
+    ->name('owner.clients.')
+    ->group(function () {
+        Route::get('/', ClientsIndex::class)
+            ->name('index');
+
+        Route::get('/create', ClientsCreate::class)
+            ->name('create');
+
+        Route::get('/{client}/edit', ClientsEdit::class)
+            ->whereNumber('client')
+            ->name('edit');
+
+        Route::get('/{client}', ClientsShow::class)
+            ->whereNumber('client')
+            ->name('show');
+    });
 
     Route::prefix('users')
     ->name('owner.users.')
@@ -311,6 +314,60 @@ Route::prefix('invoices')
             ->name('show');
     });
 });
+
+Route::get(
+    '/admin/document-archives',
+    \App\Livewire\Admin\DocumentArchives\Index::class
+)
+    ->middleware(['auth', 'role:admin'])
+    ->name('admin.document-archives.index');
+
+    Route::middleware(['auth', 'role:admin'])
+        ->prefix('admin/document-archives')
+        ->name('admin.document-archives.')
+        ->group(function (): void {
+            Route::get('/upload', \App\Livewire\Admin\DocumentArchives\Index::class)
+                ->name('upload');
+
+            Route::get('/quotations', \App\Livewire\Admin\DocumentArchives\Index::class)
+                ->name('quotations.index');
+
+            Route::get('/invoices', \App\Livewire\Admin\DocumentArchives\Index::class)
+                ->name('invoices.index');
+            Route::get(
+                '/{archive}/preview',
+                [\App\Http\Controllers\Admin\DocumentArchiveFileController::class, 'preview']
+            )->whereNumber('archive')->name('preview');
+
+            Route::get(
+                '/{archive}/download',
+                [\App\Http\Controllers\Admin\DocumentArchiveFileController::class, 'download']
+            )->whereNumber('archive')->name('download');
+
+            Route::get(
+                '/quotations/{quotation}/preview',
+                [QuotationPdfController::class, 'preview']
+            )->whereNumber('quotation')->name('quotations.preview');
+
+            Route::get(
+                '/quotations/{quotation}/download',
+                [QuotationPdfController::class, 'download']
+            )->whereNumber('quotation')->name('quotations.download');
+
+            Route::get(
+                '/invoices/{invoice}/preview',
+                [InvoicePdfController::class, 'preview']
+            )->whereNumber('invoice')->name('invoices.preview');
+
+            Route::get(
+                '/invoices/{invoice}/download',
+                [InvoicePdfController::class, 'download']
+            )->whereNumber('invoice')->name('invoices.download');
+    });
+
+    Route::get('/admin/worker-schedules', \App\Livewire\Admin\WorkerSchedules\Index::class)
+    ->middleware(['auth', 'role:admin'])
+    ->name('admin.worker-schedules.index');
 
 
 /*

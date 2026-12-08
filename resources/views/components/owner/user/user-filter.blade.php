@@ -108,7 +108,7 @@
                         <span class="h-2.5 w-2.5 shrink-0 rounded-full bg-gray-300"></span>
                         Semua Role
                     </button>
-
+                    @role('owner')
                     <button
                         type="button"
                         wire:click="$set('role', 'owner')"
@@ -116,14 +116,14 @@
                         @class([
                             'flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm transition hover:bg-red-50',
                             'bg-red-50 font-semibold text-red-700' =>
-                                $role === 'owner',
+                            $role === 'owner',
                             'text-gray-700' => $role !== 'owner',
                         ])
                     >
                         <span class="h-2.5 w-2.5 shrink-0 rounded-full bg-red-500"></span>
                         Owner
                     </button>
-
+                    @endrole
                     <button
                         type="button"
                         wire:click="$set('role', 'mandor')"

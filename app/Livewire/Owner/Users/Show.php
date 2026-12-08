@@ -15,6 +15,8 @@ class Show extends Component
     {
         $this->authorizeViewUser();
 
+        Gate::authorize('access-managed-user', $user);
+
         $this->user = $user;
 
         $this->loadUserData();

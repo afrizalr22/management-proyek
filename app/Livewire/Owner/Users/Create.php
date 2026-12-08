@@ -33,6 +33,7 @@ class Create extends Component
 
     protected function rules(): array
     {
+        $actor = Auth::user();
         return [
             'name' => [
                 'required',
@@ -58,11 +59,11 @@ class Create extends Component
 
             'role' => [
                 'required',
-                Rule::in([
-                    'owner',
-                    'mandor',
-                    'pekerja',
-                ]),
+                Rule::in(
+                    $actor instanceof User && $actor->hasRole('owner')
+                        ? ['owner', 'admin', 'mandor', 'pekerja']
+                        : ['mandor', 'pekerja']
+                ),
             ],
 
             'status' => [

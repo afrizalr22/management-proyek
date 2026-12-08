@@ -35,6 +35,8 @@ class Edit extends Component
     {
         Gate::authorize('update users');
 
+        Gate::authorize('access-managed-user', $user);
+
         $user->load('roles:id,name');
 
         $this->user = $user;
@@ -48,6 +50,7 @@ class Edit extends Component
 
     protected function rules(): array
     {
+        $actor = Auth::user();
         return [
             'name' => [
                 'required',
@@ -73,11 +76,11 @@ class Edit extends Component
 
             'role' => [
                 'required',
-                Rule::in([
-                    'owner',
-                    'mandor',
-                    'pekerja',
-                ]),
+                Rule::in(
+                    $actor instanceof User && $actor->hasRole('owner')
+                        ? ['owner', 'admin', 'mandor', 'pekerja']
+                        : ['mandor', 'pekerja']
+                ),
             ],
 
             'status' => [
@@ -134,6 +137,8 @@ class Edit extends Component
     public function updateUser(): void
     {
         Gate::authorize('update users');
+
+        Gate::authorize('access-managed-user', $this->user->fresh() ?? abort(404));
 
         $validated = $this->validate();
 

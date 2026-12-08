@@ -145,7 +145,19 @@ class Index extends Component
     {
         $search = trim($this->search);
 
-        $users = User::query()
+        $actor = Auth::user();
+
+        $visibleUsers = User::query();
+
+        if ($actor instanceof User && !$actor->hasRole('owner')) {
+            $visibleUsers
+                ->role(['mandor', 'pekerja'])
+                ->whereDoesntHave('roles', fn (Builder $query) =>
+                    $query->whereIn('name', ['owner', 'admin'])
+                );
+        }
+
+        $users = (clone $visibleUsers)
             ->with([
                 'roles:id,name',
             ])
@@ -236,17 +248,17 @@ class Index extends Component
             ->paginate($this->perPage);
 
         $statistics = [
-            'total' => User::query()->count(),
+            'total' => (clone $visibleUsers)->count(),
 
-            'active' => User::query()
+            'active' => (clone $visibleUsers)
                 ->where('status', 'active')
                 ->count(),
 
-            'mandors' => User::query()
+            'mandors' => (clone $visibleUsers)
                 ->role('mandor')
                 ->count(),
 
-            'workers' => User::query()
+            'workers' => (clone $visibleUsers)
                 ->role('pekerja')
                 ->count(),
         ];

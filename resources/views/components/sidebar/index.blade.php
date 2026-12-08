@@ -3,7 +3,9 @@
         @role('owner')
             <x-sidebar.owner />
         @endrole
-
+        @role('admin')
+            <x-sidebar.admin />
+        @endrole
         @role('mandor')
             <x-sidebar.mandor />
         @endrole

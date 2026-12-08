@@ -42,6 +42,15 @@ new #[Layout('layouts.login')] class extends Component
             return;
         }
 
+        if ($user->hasRole('admin')) {
+            $this->redirectRoute(
+                'owner.users.index',
+                navigate: true
+            );
+
+            return;
+        }
+
         if ($user->hasRole('mandor')) {
             $this->redirectRoute(
                 'mandor.dashboard',

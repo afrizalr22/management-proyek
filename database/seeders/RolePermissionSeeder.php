@@ -35,9 +35,6 @@ class RolePermissionSeeder extends Seeder
             // Client
             'view-any clients',
             'view clients',
-            'create clients',
-            'update clients',
-            'delete clients',
 
             // Project
 'view-any projects',

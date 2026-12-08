@@ -4,6 +4,7 @@
         title="Client Management"
         description="Kelola seluruh data client perusahaan."
     >
+    @can('create clients')
         <x-slot:actions>
             <a
                 href="{{ route('owner.clients.create') }}"
@@ -14,6 +15,7 @@
                 </x-ui.button>
             </a>
         </x-slot:actions>
+        @endcan
         </x-ui.page-header>
     @if (session()->has('notification'))
     @php
