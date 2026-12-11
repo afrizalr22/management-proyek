@@ -1,5 +1,6 @@
 @props([
     'quotationNumber' => '',
+    'bappNumber' => '',
     'clientName' => '',
     'projectName' => '',
     'subtotal' => 0,
@@ -65,6 +66,15 @@
 
                         <dd class="break-words text-right text-sm font-semibold text-gray-800">
                             {{ $projectName ?: '-' }}
+                        </dd>
+                    </div>
+                    <div class="flex items-start justify-between gap-4">
+                        <dt class="text-sm text-gray-500">
+                            Nomor BAPP
+                        </dt>
+
+                        <dd class="break-words text-right text-sm font-semibold text-gray-800">
+                            {{ $bappNumber ?: '-' }}
                         </dd>
                     </div>
                 </dl>

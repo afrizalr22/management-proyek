@@ -126,6 +126,13 @@ class Project extends Model
         );
     }
 
+    public function workCompletionReport(): HasOne
+    {
+        return $this->hasOne(
+            WorkCompletionReport::class
+        );
+    }
+
     public function invoices(): HasMany
     {
         return $this->hasMany(

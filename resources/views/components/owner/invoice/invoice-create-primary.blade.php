@@ -2,6 +2,7 @@
     'quotations' => collect(),
     'quotationId' => null,
     'quotationNumber' => '',
+    'bappNumber' => '',
     'clientName' => '',
     'clientContactPerson' => '',
     'clientPhone' => '',
@@ -9,6 +10,27 @@
     'clientAddress' => '',
     'projectName' => '',
 ])
+
+@php
+    $quotationOptions = $quotations
+        ->map(fn ($quotation) => [
+            'value' => (int) $quotation->id,
+            'label' => implode(' — ', [
+                $quotation->quotation_number,
+                $quotation->project?->project_name
+                    ?? $quotation->project_name,
+                $quotation->client_name,
+                'Rp '.number_format(
+                    (float) $quotation->grand_total,
+                    0,
+                    ',',
+                    '.'
+                ),
+            ]),
+        ])
+        ->values()
+        ->all();
+@endphp
 
 <x-ui.info-card>
     <div class="p-5 sm:p-6">
@@ -26,59 +48,33 @@
 
         <div class="space-y-6">
             {{-- Pilihan Quotation --}}
-            <div>
-                <label
-                    for="invoice-quotation"
-                    class="mb-2 block text-sm font-medium text-gray-700"
-                >
-                    Quotation
-                    <span class="text-red-500">*</span>
-                </label>
+<div>
+    <x-ui.searchable-select
+        id="invoice-quotation"
+        model="quotationId"
+        label="Quotation"
+        :options="$quotationOptions"
+        placeholder="Pilih Quotation"
+        search-placeholder="Cari Quotation, Client, atau Project..."
+        empty-message="Tidak ada Quotation yang memenuhi persyaratan."
+        :required="true"
+        :searchable="true"
+        :live="true"
+    />
 
-                <select
-                    id="invoice-quotation"
-                    wire:model.live="quotationId"
-                    class="w-full rounded-xl border-gray-300 px-4 py-3 text-sm focus:border-blue-500 focus:ring-blue-500"
-                >
-                    <option value="">
-                        Pilih Quotation yang sudah memiliki Project
-                    </option>
-
-                    @foreach ($quotations as $quotation)
-                        <option value="{{ $quotation->id }}">
-                            {{ $quotation->quotation_number }}
-                            —
-                            {{ $quotation->project?->project_name
-                                ?? $quotation->project_name }}
-                            —
-                            {{ $quotation->client_name }}
-                            —
-                            Rp {{ number_format(
-                                (float) $quotation->grand_total,
-                                0,
-                                ',',
-                                '.'
-                            ) }}
-                        </option>
-                    @endforeach
-                </select>
-
-                @error('quotationId')
-                    <p class="mt-2 text-sm font-medium text-red-600">
-                        {{ $message }}
-                    </p>
-                @enderror
-
-                @if ($quotations->isEmpty())
-                    <div class="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
-                        Tidak ada Quotation dengan Project aktif yang dapat dibuatkan Invoice.
-                    </div>
-                @else
-                    <p class="mt-2 text-xs text-gray-500">
-                        Hanya Quotation approved yang sudah memiliki Project aktif dan belum mempunyai Invoice yang ditampilkan.
-                    </p>
-                @endif
-            </div>
+    @if ($quotations->isEmpty())
+        <div class="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
+            Tidak ada Quotation dengan Project selesai
+            dan BAPP bertanda tangan yang dapat dibuatkan Invoice.
+        </div>
+    @else
+        <p class="mt-2 text-xs text-gray-500">
+            Hanya Quotation approved dengan Project selesai,
+            BAPP bertanda tangan, dan belum memiliki Invoice
+            yang ditampilkan.
+        </p>
+    @endif
+</div>
 
             {{-- Loading Quotation --}}
             <div
@@ -191,6 +187,34 @@
                                 {{ $projectName ?: 'Belum dibuat' }}
                             </dd>
                         </div>
+
+                        <div>
+    <dt class="text-blue-600">
+        Nomor BAPP
+    </dt>
+
+    <dd class="mt-1 font-semibold text-blue-900">
+        {{ $bappNumber ?: '-' }}
+    </dd>
+</div>
+
+<div>
+    <dt class="text-blue-600">
+        Status BAPP
+    </dt>
+
+    <dd class="mt-1">
+        @if ($bappNumber !== '')
+            <span class="inline-flex rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700">
+                Sudah Ditandatangani
+            </span>
+        @else
+            <span class="text-gray-500">
+                Belum tersedia
+            </span>
+        @endif
+    </dd>
+</div>
 
                         <div>
                             <dt class="text-blue-600">

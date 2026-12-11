@@ -84,6 +84,9 @@ use App\Http\Controllers\Owner\QuotationPdfController;
 use App\Http\Controllers\Owner\InvoicePdfController;
 use App\Http\Controllers\Owner\DeliveryOrderPdfController;
 
+use App\Http\Controllers\Owner\WorkCompletionReportPdfController;
+use App\Livewire\Owner\WorkCompletionReports\Index as OwnerWorkCompletionReportIndex;
+
 use App\Livewire\Owner\Profile as Profile;
 
 Route::get('/', function () {
@@ -177,6 +180,30 @@ Route::prefix('quotations')
         Route::get('/{quotation}', QuotationsShow::class)
             ->whereNumber('quotation')
             ->name('show');
+    });
+
+    // BAPP
+Route::prefix('work-completion-reports')
+    ->name('owner.work-completion-reports.')
+    ->group(function (): void {
+        Route::get('/', OwnerWorkCompletionReportIndex::class)
+            ->name('index');
+
+        Route::get(
+            '/{report}/pdf/{mode}',
+            WorkCompletionReportPdfController::class
+        )
+            ->whereNumber('report')
+            ->whereIn('mode', ['preview', 'download'])
+            ->name('pdf');
+
+        Route::get(
+            '/{report}/signed-pdf/{mode}',
+            [WorkCompletionReportPdfController::class, 'signed']
+        )
+            ->whereNumber('report')
+            ->whereIn('mode', ['preview', 'download'])
+            ->name('signed-pdf');
     });
 
 Route::prefix('invoices')
@@ -363,6 +390,33 @@ Route::get(
                 '/invoices/{invoice}/download',
                 [InvoicePdfController::class, 'download']
             )->whereNumber('invoice')->name('invoices.download');
+
+            /*
+|--------------------------------------------------------------------------
+| Arsip BAPP
+|--------------------------------------------------------------------------
+*/
+
+Route::get(
+    '/bapp',
+    \App\Livewire\Admin\DocumentArchives\Index::class
+)->name('bapp.index');
+
+Route::get(
+    '/bapp/{report}/pdf/{mode}',
+    WorkCompletionReportPdfController::class
+)
+    ->whereNumber('report')
+    ->whereIn('mode', ['preview', 'download'])
+    ->name('bapp.pdf');
+
+Route::get(
+    '/bapp/{report}/signed-pdf/{mode}',
+    [WorkCompletionReportPdfController::class, 'signed']
+)
+    ->whereNumber('report')
+    ->whereIn('mode', ['preview', 'download'])
+    ->name('bapp.signed-pdf');
     });
 
     Route::get('/admin/worker-schedules', \App\Livewire\Admin\WorkerSchedules\Index::class)

@@ -85,6 +85,30 @@
             </x-sidebar.item>
 
             <x-sidebar.item
+    :href="route('owner.work-completion-reports.index')"
+    :active="request()->routeIs('owner.work-completion-reports.*')"
+>
+    <x-slot:icon>
+        <svg
+            xmlns="http://www.w3.org/2000/svg"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke-width="1.8"
+            stroke="currentColor"
+            class="h-5 w-5"
+        >
+            <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M6.75 3h7.5L19.5 8.25V21H6.75V3Zm7.5 0v5.25h5.25M9.75 14.25l2.25 2.25 4.5-4.5"
+            />
+        </svg>
+    </x-slot:icon>
+
+    BAPP
+</x-sidebar.item>
+
+            <x-sidebar.item
                 :href="route('owner.invoices.index')"
                 :active="request()->routeIs('owner.invoices.*')"
             >

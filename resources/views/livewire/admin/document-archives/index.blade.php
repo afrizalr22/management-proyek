@@ -8,6 +8,7 @@
         @foreach ([
             'uploads' => ['Dokumen Unggahan', 'admin.document-archives.index'],
             'quotations' => ['Quotation', 'admin.document-archives.quotations.index'],
+            'bapp' => ['BAPP', 'admin.document-archives.bapp.index'],
             'invoices' => ['Invoice', 'admin.document-archives.invoices.index'],
         ] as $key => [$label, $routeName])
             <a
@@ -67,6 +68,7 @@
             :records="match ($section) {
                 'uploads' => $archives,
                 'quotations' => $quotations,
+                'bapp' => $bapps,
                 'invoices' => $invoices,
             }"
         />

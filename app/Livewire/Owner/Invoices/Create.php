@@ -7,6 +7,7 @@ use App\Models\Quotation;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Database\Eloquent\Builder;
 use App\Models\Project;
 use Livewire\Component;
@@ -27,6 +28,8 @@ class Create extends Component
      * Data preview Quotation.
      */
     public string $quotationNumber = '';
+
+    public string $bappNumber = '';
 
     public string $clientName = '';
 
@@ -117,8 +120,51 @@ class Create extends Component
         ];
     }
 
+    private function eligibleQuotationsQuery(): Builder
+    {
+        return Quotation::query()
+            ->where('status', 'approved')
+            ->whereNotNull('project_id')
+            ->whereHas(
+                'project',
+                fn (Builder $query): Builder =>
+                    $query->where('status', 'completed')
+            )
+            ->whereHas(
+                'project.workCompletionReport',
+                fn (Builder $query): Builder =>
+                    $query
+                        ->whereNotNull('signed_pdf_path')
+                        ->where('signed_pdf_path', '!=', '')
+                        ->whereNotNull('signed_pdf_uploaded_at')
+            )
+            ->whereDoesntHave('invoice')
+            ->whereHas('items');
+    }
+
+    private function hasSignedBapp(Quotation $quotation): bool
+    {
+        $report = $quotation->project?->workCompletionReport;
+
+        if (!$report) {
+            return false;
+        }
+
+        if (
+            blank($report->signed_pdf_path)
+            || !$report->signed_pdf_uploaded_at
+        ) {
+            return false;
+        }
+
+        return Storage::disk('local')
+            ->exists($report->signed_pdf_path);
+    }
+
     public function updatedQuotationId(): void
     {
+        Gate::authorize('create invoices');
+
         $this->resetValidation([
             'quotationId',
             'save',
@@ -135,34 +181,25 @@ class Create extends Component
             return;
         }
 
-        $quotation = Quotation::query()
+        $quotation = $this->eligibleQuotationsQuery()
             ->with([
                 'project:id,project_name,status',
+
+                'project.workCompletionReport:id,project_id,report_number,signed_pdf_path,signed_pdf_uploaded_at',
+
                 'items' => fn ($query) => $query
                     ->orderBy('sort_order')
                     ->orderBy('id'),
             ])
             ->whereKey($this->quotationId)
-            ->where('status', 'approved')
-            ->whereNotNull('project_id')
-            ->whereHas(
-                'project',
-                fn (Builder $query): Builder =>
-                    $query->whereIn('status', [
-                        'planning',
-                        'on_progress',
-                        'completed',
-                    ])
-            )
-            ->whereDoesntHave('invoice')
             ->first();
 
-        if (!$quotation) {
+        if (!$quotation || !$this->hasSignedBapp($quotation)) {
             $this->quotationId = null;
 
             $this->addError(
                 'quotationId',
-                'Quotation tidak tersedia, belum mempunyai Project, Project dibatalkan, atau sudah mempunyai Invoice.'
+                'Quotation tidak memenuhi persyaratan Invoice. Pastikan Project telah selesai, BAPP bertanda tangan tersedia, dan Invoice belum pernah dibuat.'
             );
 
             return;
@@ -170,6 +207,11 @@ class Create extends Component
 
         $this->quotationNumber =
             $quotation->quotation_number;
+
+        $this->bappNumber =
+            $quotation->project
+                ->workCompletionReport
+                ->report_number;
 
         $this->clientName =
             $quotation->client_name;
@@ -202,7 +244,13 @@ class Create extends Component
 
         $this->subtotal = (float) $quotation
             ->items
-            ->sum('total');
+            ->sum(
+                fn ($item): float => round(
+                    (float) $item->qty
+                    * (float) $item->price,
+                    2
+                )
+            );
 
         $this->grandTotal = $this->subtotal;
     }
@@ -210,6 +258,7 @@ class Create extends Component
     private function resetQuotationPreview(): void
     {
         $this->quotationNumber = '';
+        $this->bappNumber = '';
         $this->clientName = '';
         $this->clientContactPerson = '';
         $this->clientPhone = '';
@@ -270,6 +319,41 @@ class Create extends Component
                     if ($project->status === 'cancelled') {
                         throw new RuntimeException(
                             'project_cancelled'
+                        );
+                    }
+
+                    if ($project->status !== 'completed') {
+                        throw new RuntimeException(
+                            'project_not_completed'
+                        );
+                    }
+
+                    $report = $project
+                        ->workCompletionReport()
+                        ->lockForUpdate()
+                        ->first();
+
+                    if (!$report) {
+                        throw new RuntimeException(
+                            'bapp_not_found'
+                        );
+                    }
+
+                    if (
+                        blank($report->signed_pdf_path)
+                        || !$report->signed_pdf_uploaded_at
+                    ) {
+                        throw new RuntimeException(
+                            'bapp_not_signed'
+                        );
+                    }
+
+                    if (
+                        !Storage::disk('local')
+                            ->exists($report->signed_pdf_path)
+                    ) {
+                        throw new RuntimeException(
+                            'bapp_file_not_found'
                         );
                     }
 
@@ -434,6 +518,17 @@ class Create extends Component
 
                 'project_cancelled' =>
                     'Invoice tidak dapat dibuat karena Project telah dibatalkan.',
+                'project_not_completed' =>
+                    'Invoice hanya dapat dibuat setelah Project selesai.',
+
+                'bapp_not_found' =>
+                    'BAPP belum dibuat untuk Project ini.',
+
+                'bapp_not_signed' =>
+                    'BAPP bertanda tangan Client wajib diunggah sebelum membuat Invoice.',
+
+                'bapp_file_not_found' =>
+                    'File BAPP bertanda tangan tidak ditemukan. Invoice tidak dapat dibuat.',
 
                 default =>
                     'Invoice gagal dibuat.',
@@ -491,22 +586,13 @@ class Create extends Component
 
     public function render()
     {
-        $quotations = Quotation::query()
-            ->where('status', 'approved')
-            ->whereNotNull('project_id')
-            ->whereHas(
-                'project',
-                fn (Builder $query): Builder =>
-                    $query->whereIn('status', [
-                        'planning',
-                        'on_progress',
-                        'completed',
-                    ])
-            )
-            ->whereDoesntHave('invoice')
-            ->whereHas('items')
+        Gate::authorize('create invoices');
+
+        $quotations = $this->eligibleQuotationsQuery()
             ->with([
                 'project:id,project_name,status',
+
+                'project.workCompletionReport:id,project_id,report_number,signed_pdf_path,signed_pdf_uploaded_at',
             ])
             ->withCount('items')
             ->orderByDesc('approved_at')
@@ -519,7 +605,12 @@ class Create extends Component
                 'project_name',
                 'grand_total',
                 'approved_at',
-            ]);
+            ])
+            ->filter(
+                fn (Quotation $quotation): bool =>
+                    $this->hasSignedBapp($quotation)
+            )
+            ->values();
 
         return view(
             'livewire.owner.invoices.create',

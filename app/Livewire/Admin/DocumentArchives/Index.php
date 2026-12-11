@@ -6,6 +6,9 @@ use App\Models\Client;
 use App\Models\DocumentArchive;
 use App\Models\Project;
 use App\Models\User;
+use App\Models\Invoice;
+use App\Models\Quotation;
+use App\Models\WorkCompletionReport;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -16,8 +19,7 @@ use Livewire\Attributes\Locked;
 use RuntimeException;
 use Throwable;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
-use App\Models\Invoice;
-use App\Models\Quotation;
+
 
 class Index extends Component
 {
@@ -36,18 +38,32 @@ class Index extends Component
 
     public string $search = '';
 
-    public function updatedSearch(): void
+  public function updatedSearch(): void
     {
         $this->resetPage();
         $this->resetPage('quotationPage');
         $this->resetPage('invoicePage');
+        $this->resetPage('bappPage');
+    }
+
+    private function authorizeAdmin(): void
+    {
+        $admin = Auth::user();
+
+        abort_unless(
+            $admin instanceof User && $admin->hasRole('admin'),
+            403
+        );
     }
 
     public function mount(): void
     {
+        $this->authorizeAdmin();
+
         $this->section = match (request()->route()?->getName()) {
             'admin.document-archives.upload' => 'upload',
             'admin.document-archives.quotations.index' => 'quotations',
+            'admin.document-archives.bapp.index' => 'bapp',
             'admin.document-archives.invoices.index' => 'invoices',
             default => 'uploads',
         };
@@ -132,6 +148,8 @@ class Index extends Component
 
     public function render()
     {
+        $this->authorizeAdmin();
+
         $search = trim($this->search);
         $keyword = '%'.$search.'%';
         return view('livewire.admin.document-archives.index', [
@@ -165,6 +183,27 @@ class Index extends Component
                 ))
                 ->latest('id')
                 ->paginate(10, ['*'], 'quotationPage'),
+
+            'bapps' => WorkCompletionReport::query()
+    ->with([
+        'project:id,client_id,project_code,project_name',
+        'project.client:id,company_name',
+    ])
+    ->when($search !== '', fn ($query) => $query
+        ->where(fn ($query) => $query
+            ->where('report_number', 'like', $keyword)
+            ->orWhere('document_data->project_code', 'like', $keyword)
+            ->orWhere('document_data->project_name', 'like', $keyword)
+            ->orWhere('document_data->client_name', 'like', $keyword)
+            ->orWhereHas('project', fn ($project) => $project
+                ->where('project_name', 'like', $keyword)
+                ->orWhere('project_code', 'like', $keyword))
+            ->orWhereHas('project.client', fn ($client) => $client
+                ->where('company_name', 'like', $keyword))
+        )
+    )
+    ->latest('id')
+    ->paginate(10, ['*'], 'bappPage'),
 
             'invoices' => Invoice::query()
                 ->with('project:id,project_name')

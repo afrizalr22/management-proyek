@@ -56,6 +56,7 @@
             :quotations="$quotations"
             :quotation-id="$quotationId"
             :quotation-number="$quotationNumber"
+            :bapp-number="$bappNumber"
             :client-name="$clientName"
             :client-contact-person="$clientContactPerson"
             :client-phone="$clientPhone"
@@ -77,6 +78,7 @@
         <div class="w-full">
             <x-owner.invoice.invoice-create-summary
                 :quotation-number="$quotationNumber"
+                :bapp-number="$bappNumber"
                 :client-name="$clientName"
                 :project-name="$projectName"
                 :subtotal="$subtotal"
