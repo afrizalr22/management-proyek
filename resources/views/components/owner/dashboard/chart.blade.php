@@ -30,8 +30,8 @@
             </h2>
 
             <p class="mt-1 text-sm text-gray-500">
-                Perbandingan persentase penyelesaian Project aktif.
-            </p>
+    Perbandingan progress dan estimasi waktu penyelesaian Project.
+</p>
         </div>
 
         <div class="flex items-center gap-5">
@@ -121,6 +121,16 @@
                                 >
                                     @foreach ($projects as $project)
                                         @php
+
+                                                $startDate = $project->start_date;
+                                                $endDate = $project->end_date;
+
+                                                $durationDays = null;
+
+                                                if ($startDate && $endDate && $endDate->gte($startDate)) {
+                                                    $durationDays = (int) $startDate->diffInDays($endDate) + 1;
+                                                }
+
                                             $progress = min(
                                                 max(
                                                     (int) $project->progress,
@@ -179,11 +189,68 @@
                                                     {{ $progress }}%
                                                 </span>
 
-                                                <div class="absolute inset-x-0 top-3 z-20 hidden px-1 text-center group-hover:block">
-                                                    <span class="inline-block max-w-44 rounded-lg bg-gray-900 px-2.5 py-1.5 text-[10px] font-semibold leading-4 text-white shadow-lg">
-                                                        {{ $project->project_name }}
-                                                    </span>
-                                                </div>
+                                                <div class="pointer-events-none absolute bottom-2 left-1/2 z-30 hidden w-44 -translate-x-1/2 rounded-xl bg-gray-900 p-3 text-center text-white shadow-xl group-hover:block">
+
+    {{-- Nama Project --}}
+    <p class="text-xs font-semibold leading-5">
+        {{ $project->project_name }}
+    </p>
+
+    <div class="my-2 border-t border-gray-700"></div>
+
+    {{-- Durasi Rencana --}}
+    <p class="text-[11px] text-gray-300">
+        Durasi Rencana
+    </p>
+
+    <p class="mt-1 text-sm font-bold">
+        {{ $durationDays !== null
+            ? $durationDays . ' hari'
+            : 'Belum ditentukan' }}
+    </p>
+
+    {{-- Periode Pengerjaan --}}
+    <p class="mt-3 text-[11px] text-gray-300">
+        Periode Pengerjaan
+    </p>
+
+    <p class="mt-1 text-sm font-bold">
+        {{ $startDate
+            ? $startDate->translatedFormat('d M Y')
+            : 'Belum ditentukan' }}
+    </p>
+
+    <p class="my-1 text-[10px] text-gray-400">
+        sampai dengan
+    </p>
+
+    <p class="text-sm font-bold">
+        {{ $endDate
+            ? $endDate->translatedFormat('d M Y')
+            : 'Belum ditentukan' }}
+    </p>
+
+    <div class="my-2 border-t border-gray-700"></div>
+
+    {{-- Status Project --}}
+    @if ($project->status === 'completed')
+        <p class="text-xs font-semibold text-green-400">
+            Project Selesai
+        </p>
+    @elseif ($endDate && $endDate->lt(today()))
+        <p class="text-xs font-semibold text-red-400">
+            Melewati Target
+        </p>
+    @elseif ($project->status === 'planning')
+        <p class="text-xs font-semibold text-amber-400">
+            Project Perencanaan
+        </p>
+    @else
+        <p class="text-xs font-semibold text-blue-400">
+            Project Berjalan
+        </p>
+    @endif
+</div>
                                             </div>
                                         </div>
                                     @endforeach
@@ -226,6 +293,7 @@
                                         >
                                             {{ $project->project_name }}
                                         </p>
+
                                     </div>
                                 @endforeach
                             </div>
@@ -280,11 +348,11 @@
             <div class="flex min-h-80 items-center justify-center rounded-xl border border-dashed border-gray-300 bg-gray-50 px-6 text-center">
                 <div>
                     <p class="font-semibold text-gray-700">
-                        Belum ada Project aktif
+                        Belum ada data Project
                     </p>
 
                     <p class="mt-1 text-sm text-gray-500">
-                        Grafik akan muncul ketika terdapat Project aktif.
+                        Grafik akan muncul ketika terdapat data Project yang tidak dibatalkan.
                     </p>
                 </div>
             </div>

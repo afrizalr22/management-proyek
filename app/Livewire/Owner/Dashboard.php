@@ -161,13 +161,7 @@ class Dashboard extends Component
         ];
 
         $chartProjects = Project::query()
-            ->whereNotIn(
-                'status',
-                [
-                    'completed',
-                    'cancelled',
-                ]
-            )
+            ->where('status', '!=', 'cancelled')
             ->orderByDesc('updated_at')
             ->limit(8)
             ->get([
@@ -176,6 +170,8 @@ class Dashboard extends Component
                 'project_name',
                 'progress',
                 'status',
+                'start_date',
+                'end_date',
             ]);
 
         $pipelineProjects = Project::query()
