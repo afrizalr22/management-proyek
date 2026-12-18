@@ -476,6 +476,47 @@ class ProjectWorkflowTest extends TestCase
             $this->task->fresh()->status
         );
 
+
+/*
+|--------------------------------------------------------------------------
+| Project belum boleh selesai sebelum approval Mandor
+|--------------------------------------------------------------------------
+*/
+
+$this->project->refresh();
+
+$this->assertSame(
+    'planning',
+    $this->project->status
+);
+
+$this->assertNotSame(
+    'completed',
+    $this->project->status
+);
+
+// Progres resmi Task belum boleh berubah menjadi 100%.
+$this->assertNotSame(
+    100,
+    $this->task->fresh()->progress
+);
+
+// Penugasan pekerja harus tetap aktif.
+$assignmentBeforeApproval = ProjectWorker::query()
+    ->where('project_id', $this->project->id)
+    ->where('worker_id', $this->worker->id)
+    ->sole();
+
+$this->assertSame(
+    'active',
+    $assignmentBeforeApproval->status
+);
+
+$this->assertNull(
+    $assignmentBeforeApproval->ended_at
+);
+
+
         /*
         |--------------------------------------------------------------------------
         | Mandor menyetujui laporan selesai
@@ -2150,4 +2191,191 @@ class ProjectWorkflowTest extends TestCase
                 $secondDocumentation->title
             );
     }
+
+
+public function test_project_remains_active_after_partial_report_approval(): void
+{
+    // Pekerja mengirim laporan 50%.
+    Livewire::actingAs($this->worker)
+        ->test(WorkerReportCreate::class)
+        ->set('taskId', (string) $this->task->id)
+        ->set('reportDate', '2026-09-17')
+        ->set('activities', 'Pekerjaan telah mencapai lima puluh persen.')
+        ->set('workStatus', 'in_progress')
+        ->set('reportedProgress', 50)
+        ->set('obstacles', '')
+        ->set('notes', 'Pekerjaan masih berlangsung.')
+        ->call('submitReport')
+        ->assertHasNoErrors();
+
+    $report = DailyReport::query()
+        ->where('task_id', $this->task->id)
+        ->sole();
+
+    // Mandor menyetujui laporan 50%.
+    Livewire::actingAs($this->mandor)
+        ->test(MandorReportValidation::class, [
+            'report' => $report,
+        ])
+        ->call('approveReport')
+        ->assertHasNoErrors();
+
+    $this->task->refresh();
+    $this->project->refresh();
+
+    // Laporan disetujui, tetapi Task belum selesai.
+    $this->assertSame('approved', $report->fresh()->status);
+    $this->assertSame('in_progress', $this->task->status);
+    $this->assertSame(50, $this->task->progress);
+    $this->assertNull($this->task->completed_at);
+
+    // Project tetap berjalan.
+    $this->assertSame('on_progress', $this->project->status);
+    $this->assertSame(50, $this->project->progress);
+
+    // Penugasan pekerja tetap aktif.
+    $assignment = ProjectWorker::query()
+        ->where('project_id', $this->project->id)
+        ->where('worker_id', $this->worker->id)
+        ->sole();
+
+    $this->assertSame('active', $assignment->status);
+    $this->assertNull($assignment->ended_at);
+
+    // Pekerja tidak boleh mengirim ulang progres 50%.
+    Livewire::actingAs($this->worker)
+        ->test(WorkerReportCreate::class)
+        ->set('taskId', (string) $this->task->id)
+        ->set('reportDate', '2026-09-18')
+        ->set('activities', 'Mencoba mengirim progres yang sama.')
+        ->set('workStatus', 'in_progress')
+        ->set('reportedProgress', 50)
+        ->set('obstacles', '')
+        ->set('notes', '')
+        ->call('submitReport')
+        ->assertHasErrors('submit');
+
+    // Pekerja boleh melanjutkan ke 60%.
+    Livewire::actingAs($this->worker)
+        ->test(WorkerReportCreate::class)
+        ->set('taskId', (string) $this->task->id)
+        ->set('reportDate', '2026-09-18')
+        ->set('activities', 'Pekerjaan telah berkembang menjadi enam puluh persen.')
+        ->set('workStatus', 'in_progress')
+        ->set('reportedProgress', 60)
+        ->set('obstacles', '')
+        ->set('notes', '')
+        ->call('submitReport')
+        ->assertHasNoErrors();
+
+    $this->assertDatabaseCount('daily_reports', 2);
+
+    // Laporan kedua masih menunggu persetujuan Mandor.
+    $this->assertSame('submitted', $this->task->fresh()->status);
+
+    // Progress resmi belum berubah karena belum disetujui.
+    $this->assertSame(50, $this->task->fresh()->progress);
+
+    // Project tetap berjalan.
+    $this->assertSame('on_progress', $this->project->fresh()->status);
+
+    // Penugasan pekerja tetap aktif.
+    $this->assertSame('active', $assignment->fresh()->status);
+
+
+/*
+|--------------------------------------------------------------------------
+| Mandor menyetujui laporan kedua sebesar 60%
+|--------------------------------------------------------------------------
+*/
+
+$secondReport = DailyReport::query()
+    ->where('task_id', $this->task->id)
+    ->where('reported_progress', 60)
+    ->sole();
+
+Livewire::actingAs($this->mandor)
+    ->test(MandorReportValidation::class, [
+        'report' => $secondReport,
+    ])
+    ->call('approveReport')
+    ->assertHasNoErrors();
+
+/*
+|--------------------------------------------------------------------------
+| Refresh data setelah approval
+|--------------------------------------------------------------------------
+*/
+
+$secondReport->refresh();
+$this->task->refresh();
+$this->project->refresh();
+$assignment->refresh();
+
+/*
+|--------------------------------------------------------------------------
+| Laporan kedua harus berstatus approved
+|--------------------------------------------------------------------------
+*/
+
+$this->assertSame(
+    'approved',
+    $secondReport->status
+);
+
+/*
+|--------------------------------------------------------------------------
+| Task harus kembali berjalan dengan progress 60%
+|--------------------------------------------------------------------------
+*/
+
+$this->assertSame(
+    'in_progress',
+    $this->task->status
+);
+
+$this->assertSame(
+    60,
+    $this->task->progress
+);
+
+$this->assertNull(
+    $this->task->completed_at
+);
+
+/*
+|--------------------------------------------------------------------------
+| Project tetap berjalan dengan progress 60%
+|--------------------------------------------------------------------------
+*/
+
+$this->assertSame(
+    'on_progress',
+    $this->project->status
+);
+
+$this->assertSame(
+    60,
+    $this->project->progress
+);
+
+/*
+|--------------------------------------------------------------------------
+| Penugasan pekerja tetap aktif
+|--------------------------------------------------------------------------
+*/
+
+$this->assertSame(
+    'active',
+    $assignment->status
+);
+
+$this->assertNull(
+    $assignment->ended_at
+);
+
+}
+
+
+
 }

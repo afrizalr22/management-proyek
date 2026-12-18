@@ -64,6 +64,11 @@ class ProjectCreationFromQuotationTest extends TestCase
             'web'
         );
 
+        $workerRole = Role::findOrCreate(
+            'pekerja',
+            'web'
+        );
+
         $ownerRole->syncPermissions([
             $createProjects,
             $viewProjects,

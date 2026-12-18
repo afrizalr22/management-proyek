@@ -410,44 +410,94 @@ class UserManagementTest extends TestCase
         );
     }
 
-    public function test_last_active_owner_cannot_be_changed_by_authorized_operator(): void
-    {
-        $operator = $this->createUser(
-            'Operator User',
-            'operator@example.com',
-            'mandor'
+
+public function test_last_active_owner_cannot_be_changed_by_authorized_operator(): void
+{
+    /*
+    |--------------------------------------------------------------------------
+    | Buat Owner kedua sebagai Operator
+    |--------------------------------------------------------------------------
+    */
+
+    $operator = $this->createUser(
+        'Operator Owner',
+        'operator.owner@example.com',
+        'owner'
+    );
+
+    /*
+    |--------------------------------------------------------------------------
+    | Operator membuka halaman Edit Owner pertama
+    |--------------------------------------------------------------------------
+    */
+
+    $component = Livewire::actingAs($operator)
+        ->test(
+            Edit::class,
+            [
+                'user' => $this->owner,
+            ]
         );
 
-        $operator->givePermissionTo(
-            'update users'
-        );
+    /*
+    |--------------------------------------------------------------------------
+    | Simulasikan Owner kedua menjadi tidak aktif
+    |--------------------------------------------------------------------------
+    |
+    | Setelah kondisi ini, Owner pertama menjadi satu-satunya
+    | Owner yang masih aktif.
+    |
+    */
 
-        Livewire::actingAs($operator)
-            ->test(
-                Edit::class,
-                [
-                    'user' => $this->owner,
-                ]
-            )
-            ->set('role', 'pekerja')
-            ->call('updateUser')
-            ->assertHasErrors([
-                'role',
-            ]);
+    $operator->update([
+        'status' => 'inactive',
+    ]);
 
-        Livewire::actingAs($operator)
-            ->test(
-                Edit::class,
-                [
-                    'user' => $this->owner,
-                ]
-            )
-            ->set('status', 'inactive')
-            ->call('updateUser')
-            ->assertHasErrors([
-                'status',
-            ]);
-    }
+    /*
+    |--------------------------------------------------------------------------
+    | Percobaan mengubah role Owner terakhir
+    |--------------------------------------------------------------------------
+    */
+
+    $component
+        ->set('role', 'pekerja')
+        ->call('updateUser')
+        ->assertHasErrors([
+            'role',
+        ]);
+
+    /*
+    |--------------------------------------------------------------------------
+    | Percobaan menonaktifkan Owner terakhir
+    |--------------------------------------------------------------------------
+    */
+
+    $component
+        ->set('role', 'owner')
+        ->set('status', 'inactive')
+        ->call('updateUser')
+        ->assertHasErrors([
+            'status',
+        ]);
+
+    /*
+    |--------------------------------------------------------------------------
+    | Pastikan Owner pertama tetap aman
+    |--------------------------------------------------------------------------
+    */
+
+    $this->owner->refresh();
+
+    $this->assertSame(
+        'active',
+        $this->owner->status
+    );
+
+    $this->assertTrue(
+        $this->owner->hasRole('owner')
+    );
+}
+
 
     public function test_mandor_with_active_project_cannot_be_deactivated_or_change_role(): void
     {

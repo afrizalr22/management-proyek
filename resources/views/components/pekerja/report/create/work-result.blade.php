@@ -144,7 +144,7 @@
                         id="workProgress"
                         wire:model.live.debounce.300ms="reportedProgress"
                         type="number"
-                        min="{{ $currentTaskProgress }}"
+                        min="{{ (int) $currentTaskProgress + 1 }}"
                         max="100"
                         @class([
                             'block min-h-11 w-full rounded-xl bg-white px-4 py-2.5 pr-12 text-sm font-semibold text-slate-700 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100',
@@ -177,7 +177,8 @@
                     </p>
                 @else
                     <p class="mt-2 text-xs leading-5 text-slate-500">
-                        Progres Task saat ini {{ $currentTaskProgress }}%. Nilai laporan tidak boleh lebih rendah.
+                        Progres terakhir yang disetujui {{ $currentTaskProgress }}%.
+Laporan berikutnya harus memiliki progres lebih tinggi.
                     </p>
                 @enderror
             </div>

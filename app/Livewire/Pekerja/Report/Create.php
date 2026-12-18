@@ -373,9 +373,9 @@ class Create extends Component
                     }
                 }
 
-                if ($reportedProgress < (int) $task->progress) {
+                if ($reportedProgress <= (int) $task->progress) {
                     throw new RuntimeException(
-                        'Progres laporan tidak boleh lebih rendah dari progres Task saat ini.'
+                        'Progres laporan berikutnya harus lebih tinggi dari progres Task yang telah disetujui sebelumnya.'
                     );
                 }
 

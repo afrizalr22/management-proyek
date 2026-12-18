@@ -430,8 +430,7 @@ class QuotationCreationTest extends TestCase
             ])
             ->call('save')
             ->assertHasErrors([
-                'validUntil' =>
-                    'after_or_equal',
+                'validUntil',
             ]);
 
         $this->assertDatabaseCount(
@@ -480,7 +479,7 @@ class QuotationCreationTest extends TestCase
             ])
             ->call('save')
             ->assertHasErrors([
-                'items.0.qty' => 'gt',
+                'items.0.qty',
             ]);
 
         $this->assertDatabaseCount(

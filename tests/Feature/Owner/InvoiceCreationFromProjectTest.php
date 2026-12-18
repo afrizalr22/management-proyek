@@ -8,6 +8,8 @@ use App\Models\Invoice;
 use App\Models\Project;
 use App\Models\Quotation;
 use App\Models\User;
+use App\Models\WorkCompletionReport;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Livewire\Livewire;
@@ -27,6 +29,7 @@ class InvoiceCreationFromProjectTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Storage::fake('local');
 
         Carbon::setTestNow(
             '2026-09-19 10:00:00'
@@ -97,119 +100,146 @@ class InvoiceCreationFromProjectTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_owner_can_open_invoice_create_page(): void
-    {
+
+public function test_owner_can_open_invoice_create_page(): void
+{
+    $project = $this->createProject(
+        'completed',
+        1
+    );
+
+    $quotation = $this->createQuotation(
+        $project,
+        1
+    );
+
+    $this->createSignedBapp(
+        $project,
+        1
+    );
+
+    $this->actingAs($this->owner)
+        ->get(
+            route('owner.invoices.create')
+        )
+        ->assertOk()
+        ->assertSee('Buat Invoice Baru')
+        ->assertSee($quotation->quotation_number)
+        ->assertSee($project->project_name);
+}
+
+
+
+public function test_invoice_can_only_be_created_for_completed_project_with_signed_bapp(): void
+{
+    /*
+    |--------------------------------------------------------------------------
+    | Project planning dan on_progress tidak boleh membuat Invoice
+    |--------------------------------------------------------------------------
+    */
+
+    foreach ([
+        'planning',
+        'on_progress',
+    ] as $index => $status) {
+        $sequence = $index + 1;
+
         $project = $this->createProject(
-            'planning',
-            1
+            $status,
+            $sequence
         );
 
         $quotation = $this->createQuotation(
             $project,
-            1
+            $sequence
         );
 
-        $this->actingAs($this->owner)
-            ->get(
-                route('owner.invoices.create')
-            )
-            ->assertOk()
-            ->assertSee('Buat Invoice Baru')
-            ->assertSee(
-                $quotation->quotation_number
-            )
-            ->assertSee(
-                $project->project_name
-            );
+        Livewire::actingAs($this->owner)
+            ->test(Create::class)
+            ->set('quotationId', $quotation->id)
+            ->assertSet('quotationId', null)
+            ->assertHasErrors([
+                'quotationId',
+            ]);
     }
 
-    public function test_invoice_can_be_created_for_active_project_statuses(): void
-    {
-        foreach (
-            [
-                'planning',
-                'on_progress',
-                'completed',
-            ] as $index => $status
-        ) {
-            $sequence = $index + 1;
+    /*
+    |--------------------------------------------------------------------------
+    | Project completed dengan BAPP bertanda tangan boleh membuat Invoice
+    |--------------------------------------------------------------------------
+    */
 
-            $project = $this->createProject(
-                $status,
-                $sequence
-            );
+    $project = $this->createProject(
+        'completed',
+        3
+    );
 
-            $quotation = $this->createQuotation(
-                $project,
-                $sequence
-            );
+    $quotation = $this->createQuotation(
+        $project,
+        3
+    );
 
-            Livewire::actingAs($this->owner)
-                ->test(Create::class)
-                ->set(
-                    'quotationId',
-                    $quotation->id
-                )
-                ->set(
-                    'invoiceDate',
-                    '2026-09-19'
-                )
-                ->set(
-                    'dueDate',
-                    '2026-10-03'
-                )
-                ->set(
-                    'notes',
-                    'Invoice untuk Project '.$status
-                )
-                ->call('createInvoice')
-                ->assertHasNoErrors()
-                ->assertRedirect(
-                    route('owner.invoices.index')
-                );
+    $this->createSignedBapp(
+        $project,
+        3
+    );
 
-            $invoice = Invoice::query()
-                ->where(
-                    'quotation_id',
-                    $quotation->id
-                )
-                ->sole();
+    Livewire::actingAs($this->owner)
+        ->test(Create::class)
+        ->set('quotationId', $quotation->id)
+        ->set('invoiceDate', '2026-09-19')
+        ->set('dueDate', '2026-10-03')
+        ->set('notes', 'Invoice Project yang telah selesai.')
+        ->call('createInvoice')
+        ->assertHasNoErrors()
+        ->assertRedirect(
+            route('owner.invoices.index')
+        );
 
-            $this->assertSame(
-                $project->id,
-                $invoice->project_id
-            );
+    $invoice = Invoice::query()
+        ->where('quotation_id', $quotation->id)
+        ->sole();
 
-            $this->assertSame(
-                $this->owner->id,
-                $invoice->created_by
-            );
+    $this->assertSame(
+        $project->id,
+        $invoice->project_id
+    );
 
-            $this->assertSame(
-                'draft',
-                $invoice->status
-            );
+    $this->assertSame(
+        $this->owner->id,
+        $invoice->created_by
+    );
 
-            $this->assertSame(
-                'unpaid',
-                $invoice->payment_status
-            );
+    $this->assertSame(
+        'draft',
+        $invoice->status
+    );
 
-            $this->assertSame(
-                '3000000.00',
-                $invoice->grand_total
-            );
-        }
-    }
+    $this->assertSame(
+        'unpaid',
+        $invoice->payment_status
+    );
+
+    $this->assertSame(
+        '3000000.00',
+        $invoice->grand_total
+    );
+}
+
 
     public function test_invoice_copies_snapshot_and_items_from_quotation(): void
     {
         $project = $this->createProject(
-            'planning',
+            'completed',
             10
         );
 
         $quotation = $this->createQuotation(
+            $project,
+            10
+        );
+
+        $this->createSignedBapp(
             $project,
             10
         );
@@ -389,11 +419,16 @@ class InvoiceCreationFromProjectTest extends TestCase
     public function test_quotation_cannot_create_more_than_one_invoice(): void
     {
         $project = $this->createProject(
-            'on_progress',
+            'completed',
             40
         );
 
         $quotation = $this->createQuotation(
+            $project,
+            40
+        );
+
+        $this->createSignedBapp(
             $project,
             40
         );
@@ -480,11 +515,16 @@ class InvoiceCreationFromProjectTest extends TestCase
     public function test_due_date_cannot_be_before_invoice_date(): void
     {
         $project = $this->createProject(
-            'planning',
+            'completed',
             60
         );
 
         $quotation = $this->createQuotation(
+            $project,
+            60
+        );
+
+        $this->createSignedBapp(
             $project,
             60
         );
@@ -530,6 +570,42 @@ class InvoiceCreationFromProjectTest extends TestCase
             )
             ->assertForbidden();
     }
+
+
+private function createSignedBapp(
+    Project $project,
+    int $sequence
+): WorkCompletionReport {
+    $path = sprintf(
+        'work-completion/signed-bapp-%04d.pdf',
+        $sequence
+    );
+
+    // Membuat file PDF sementara pada disk local.
+    Storage::disk('local')->put(
+        $path,
+        '%PDF-1.4 Invoice test document'
+    );
+
+    // Membuat record BAPP beserta dokumen bertanda tangan.
+    return WorkCompletionReport::query()->forceCreate([
+        'project_id' => $project->id,
+
+        'report_number' => sprintf(
+            'BAPP-2026-%04d',
+            $sequence
+        ),
+
+        'report_date' => '2026-09-19',
+
+        'document_data' => [],
+
+        'signed_pdf_path' => $path,
+
+        'signed_pdf_uploaded_at' => now(),
+    ]);
+}
+
 
     private function createProject(
         string $status,
