@@ -834,6 +834,18 @@ class DashboardTest extends TestCase
             );
     }
 
+    public function test_dashboard_header_contains_my_tasks_link(): void
+{
+    $this->actingAs($this->worker)
+        ->get(route('pekerja.dashboard'))
+        ->assertOk()
+        ->assertSee('Pekerjaan Saya')
+        ->assertSee(
+            route('pekerja.task.index'),
+            false
+        );
+}
+
     public function test_shared_task_members_see_shared_dashboard_data_without_duplicates(): void
     {
         $this->assignWorker(

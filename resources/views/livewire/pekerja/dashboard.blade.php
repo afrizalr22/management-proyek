@@ -1,8 +1,9 @@
 <div class="space-y-6">
     <x-pekerja.dashboard-header
-        :worker="$worker"
-        :active-projects="$activeProjects"
-    />
+    :worker="$worker"
+    :active-projects="$activeProjects"
+    :statistics="$statistics"
+/>
 
     <x-pekerja.dashboard-statistics
         :statistics="$statistics"
