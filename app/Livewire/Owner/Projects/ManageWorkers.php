@@ -254,42 +254,102 @@ class ManageWorkers extends Component
                             )
                             ->values();
 
+
                     /*
-                     * Pekerja yang baru dipilih tidak boleh
-                     * sedang aktif pada Project lain.
-                     */
-                    $workerOnOtherProject =
-                        ProjectWorker::query()
-                            ->with(
-                                'project:id,project_code,project_name'
-                            )
-                            ->whereIn(
-                                'worker_id',
-                                $workerIdsToActivate
-                            )
-                            ->where(
-                                'project_id',
-                                '!=',
-                                $project->id
-                            )
-                            ->where(
-                                'status',
-                                'active'
-                            )
-                            ->lockForUpdate()
-                            ->first();
+                    * Pekerja boleh aktif pada beberapa Project
+                    * selama periode penempatannya tidak bertabrakan.
+                    */
+                    if ($workerIdsToActivate->isNotEmpty()) {
+                        $projectStart = $project->start_date
+                            ? \Illuminate\Support\Carbon::parse(
+                                $project->start_date
+                            )->toDateString()
+                            : null;
 
-                    if ($workerOnOtherProject) {
-                        $projectName =
-                            $workerOnOtherProject
-                                ->project?->project_name
-                            ?? 'Project lain';
+                        $projectEnd = $project->end_date
+                            ? \Illuminate\Support\Carbon::parse(
+                                $project->end_date
+                            )->toDateString()
+                            : null;
 
-                        throw new RuntimeException(
-                            'worker_on_other_project:'
-                            .$projectName
-                        );
+                        if (!$projectStart) {
+                            throw new RuntimeException(
+                                'project_schedule_missing'
+                            );
+                        }
+
+                        foreach ($workerIdsToActivate as $workerId) {
+                            $conflictQuery = DB::table('project_workers')
+                                ->join(
+                                    'projects',
+                                    'projects.id',
+                                    '=',
+                                    'project_workers.project_id'
+                                )
+                                ->join(
+                                    'users',
+                                    'users.id',
+                                    '=',
+                                    'project_workers.worker_id'
+                                )
+                                ->where(
+                                    'project_workers.worker_id',
+                                    $workerId
+                                )
+                                ->where(
+                                    'project_workers.project_id',
+                                    '!=',
+                                    $project->id
+                                )
+                                ->where(
+                                    'project_workers.status',
+                                    'active'
+                                )
+                                ->whereIn(
+                                    'projects.status',
+                                    ['planning', 'on_progress']
+                                );
+
+                            // Tanggal mulai proyek lain harus sebelum
+                            // atau sama dengan tanggal akhir proyek ini.
+                            if ($projectEnd !== null) {
+                                $conflictQuery->where(function ($query) use ($projectEnd) {
+                                    $query->whereRaw(
+                                        'COALESCE(project_workers.scheduled_start_date, projects.start_date) <= ?',
+                                        [$projectEnd]
+                                    )->orWhereRaw(
+                                        'COALESCE(project_workers.scheduled_start_date, projects.start_date) IS NULL'
+                                    );
+                                });
+                            }
+
+                            // Tanggal selesai proyek lain harus setelah
+                            // atau sama dengan tanggal mulai proyek ini.
+                            $conflictQuery->where(function ($query) use ($projectStart) {
+                                $query->whereRaw(
+                                    'COALESCE(project_workers.scheduled_end_date, projects.end_date) >= ?',
+                                    [$projectStart]
+                                )->orWhereRaw(
+                                    'COALESCE(project_workers.scheduled_end_date, projects.end_date) IS NULL'
+                                );
+                            });
+
+                            $conflict = $conflictQuery->first([
+                                'users.name as worker_name',
+                                'projects.project_name',
+                            ]);
+
+                            if ($conflict) {
+                                throw new RuntimeException(
+                                    'worker_schedule_conflict:'
+                                    .$conflict->worker_name
+                                    .'|'
+                                    .$conflict->project_name
+                                );
+                            }
+                        }
                     }
+
 
                     /*
                      * Pekerja tidak boleh dinonaktifkan jika
@@ -354,6 +414,10 @@ class ManageWorkers extends Component
                                 'joined_at' => now(),
 
                                 'ended_at' => null,
+
+                                'scheduled_start_date' => null,
+
+                                'scheduled_end_date' => null,
                             ]);
                         } else {
                             ProjectWorker::create([
@@ -497,12 +561,16 @@ class ManageWorkers extends Component
             $exceptionMessage ===
                 'project_locked' => 'Pekerja tidak dapat dikelola pada Project yang selesai atau dibatalkan.',
 
+            $exceptionMessage ===
+                'project_schedule_missing'
+                => 'Tanggal mulai Project harus ditentukan sebelum pekerja ditambahkan.',
+
             str_starts_with(
                 $exceptionMessage,
-                'worker_on_other_project:'
-            ) => 'Pekerja yang dipilih masih aktif pada '
+                'worker_schedule_conflict:'
+            ) => 'Jadwal pekerja bertabrakan dengan Project '
                 .str_replace(
-                    'worker_on_other_project:',
+                    'worker_schedule_conflict:',
                     '',
                     $exceptionMessage
                 ).'.',

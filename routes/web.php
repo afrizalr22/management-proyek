@@ -68,6 +68,7 @@ use App\Livewire\Mandor\DailyReports\Edit as MandorDailyReportsValidation;
 
 
 use App\Livewire\Pekerja\Tasks\Index as PekerjaTaskIndex;
+use App\Livewire\Pekerja\Schedules\Index as PekerjaScheduleIndex;
 
 use App\Livewire\Pekerja\Documentation\Index as PekerjaDocumentationIndex;
 use App\Livewire\Pekerja\Documentation\Create as PekerjaDocumentationCreate;
@@ -323,24 +324,31 @@ Route::middleware(['auth', 'role:owner|admin'])->group(function (): void {
             ->name('show');
     });
 
-    Route::prefix('users')
+    // User Management: Owner dan Admin hanya dapat melihat.
+Route::prefix('users')
     ->name('owner.users.')
     ->group(function (): void {
         Route::get('/', UsersIndex::class)
             ->name('index');
-
-        Route::get('/create', UsersCreate::class)
-            ->name('create');
-
-        Route::get('/{user}/edit', UsersEdit::class)
-            ->whereNumber('user')
-            ->name('edit');
 
         Route::get('/{user}', UsersShow::class)
             ->whereNumber('user')
             ->name('show');
     });
 });
+
+// User Management: Admin memiliki akses CRUD.
+Route::middleware(['auth', 'role:admin'])
+    ->prefix('admin/users')
+    ->name('admin.users.')
+    ->group(function (): void {
+        Route::get('/create', UsersCreate::class)
+            ->name('create');
+
+        Route::get('/{user}/edit', UsersEdit::class)
+            ->whereNumber('user')
+            ->name('edit');
+    });
 
 Route::get(
     '/admin/document-archives',
@@ -511,6 +519,12 @@ Route::middleware(['auth','role:pekerja',])->group(function () {
 
     Route::get('/pekerja/dashboard',PekerjaDashboard::class)->name('pekerja.dashboard');
     Route::get('/pekerja/tasks', PekerjaTaskIndex::class)->name('pekerja.task.index');
+    Route::get('/pekerja/schedules', PekerjaScheduleIndex::class)->name('pekerja.schedule.index');
+Route::get(
+    '/pekerja/schedules/{assignment}',
+    \App\Livewire\Pekerja\Schedules\Show::class
+)->whereNumber('assignment')
+    ->name('pekerja.schedule.show');
 
     Route::get('/pekerja/documentation', PekerjaDocumentationIndex::class)->name('pekerja.documentation.index');
     Route::get('/pekerja/documentation/create', PekerjaDocumentationCreate::class)->name('pekerja.documentation.create');

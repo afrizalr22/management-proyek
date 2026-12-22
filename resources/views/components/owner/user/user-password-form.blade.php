@@ -34,12 +34,12 @@
 
             <div>
                 <h2 class="text-2xl font-bold text-gray-800">
-                    {{ $isEdit ? 'Ubah Password' : 'Password' }}
+                    {{ $isEdit ? 'Reset Password' : 'Password' }}
                 </h2>
 
                 <p class="mt-1 text-gray-500">
                     {{ $isEdit
-                        ? 'Kosongkan apabila password tidak ingin diubah.'
+                        ? 'Masukkan password baru untuk mereset password pengguna. Kosongkan jika tidak ingin melakukan reset.'
                         : 'Buat password untuk akun pengguna.' }}
                 </p>
             </div>
@@ -53,7 +53,7 @@
                     for="user-password"
                     class="mb-2 block font-medium text-gray-700"
                 >
-                    Password
+                    {{ $isEdit ? 'Password Baru' : 'Password' }}
                     @if (!$isEdit)
                         <span class="text-red-500">*</span>
                     @endif
@@ -65,7 +65,7 @@
                         :type="showPassword ? 'text' : 'password'"
                         wire:model="password"
                         autocomplete="new-password"
-                        placeholder="Minimal 8 karakter"
+                        :placeholder="$isEdit ? 'Masukkan password baru' : 'Minimal 8 karakter'"
                         class="w-full rounded-xl border-gray-300 pr-16 focus:border-blue-500 focus:ring-blue-500"
                     >
 
@@ -90,7 +90,7 @@
                     for="user-password-confirmation"
                     class="mb-2 block font-medium text-gray-700"
                 >
-                    Konfirmasi Password
+                    {{ $isEdit ? 'Konfirmasi Password Baru' : 'Konfirmasi Password' }}
                     @if (!$isEdit)
                         <span class="text-red-500">*</span>
                     @endif
@@ -102,7 +102,7 @@
                         :type="showConfirmation ? 'text' : 'password'"
                         wire:model="password_confirmation"
                         autocomplete="new-password"
-                        placeholder="Ulangi password"
+                        :placeholder="$isEdit ? 'Ulangi password baru' : 'Ulangi password'"
                         class="w-full rounded-xl border-gray-300 pr-16 focus:border-blue-500 focus:ring-blue-500"
                     >
 

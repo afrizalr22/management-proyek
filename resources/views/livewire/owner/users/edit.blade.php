@@ -66,7 +66,7 @@
 
     <div class="flex flex-col-reverse gap-4 rounded-2xl border border-gray-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
         <p class="text-sm text-gray-500">
-            Password tidak berubah apabila dikosongkan.
+            Password pengguna tidak berubah apabila kolom dikosongkan.
         </p>
 
         <div class="flex flex-col-reverse gap-3 sm:flex-row">

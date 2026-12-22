@@ -32,17 +32,15 @@
 
         </p>
 
-        <div class="mt-8">
-
-            <x-ui.button
-                :href="route('owner.users.create')"
-            >
-
-                + Add User
-
-            </x-ui.button>
-
-        </div>
+        @if (auth()->user()->hasRole('admin'))
+    <div class="mt-8">
+        <x-ui.button
+            :href="route('admin.users.create')"
+        >
+            + Add User
+        </x-ui.button>
+    </div>
+@endif
 
     </div>
 

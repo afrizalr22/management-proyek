@@ -12,6 +12,7 @@ class RolePermissionSeeder extends Seeder
      */
     public function run(): void
     {
+
         /*
         |--------------------------------------------------------------------------
         | OWNER
@@ -25,25 +26,22 @@ class RolePermissionSeeder extends Seeder
             // Dashboard
             'view dashboard',
 
-            // User
+            // User Management (Read Only)
             'view-any users',
             'view users',
-            'create users',
-            'update users',
-            'delete users',
 
             // Client
             'view-any clients',
             'view clients',
 
             // Project
-'view-any projects',
-'view projects',
-'create projects',
-'update projects',
-'delete projects',
-'cancel projects',
-'assign workers',
+            'view-any projects',
+            'view projects',
+            'create projects',
+            'update projects',
+            'delete projects',
+            'cancel projects',
+            'assign workers',
 
             // Project Progress
             'view-any project progress',
@@ -82,6 +80,7 @@ class RolePermissionSeeder extends Seeder
             'view profile',
             'update profile',
         ]);
+
 
         /*
         |--------------------------------------------------------------------------

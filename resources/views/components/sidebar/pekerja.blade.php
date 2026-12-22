@@ -74,6 +74,25 @@
             </x-sidebar.item>
 
             <x-sidebar.item
+                :href="route('pekerja.schedule.index')"
+                :active="request()->routeIs('pekerja.schedule.*')"
+            >
+                <x-slot:icon>
+                    <svg xmlns="http://www.w3.org/2000/svg"
+                        fill="none" viewBox="0 0 24 24"
+                        stroke-width="1.8" stroke="currentColor"
+                        class="h-5 w-5">
+                        <rect x="3" y="4" width="18" height="17" rx="2"/>
+                        <path stroke-linecap="round" d="M16 2v4M8 2v4M3 10h18"/>
+                        <path stroke-linecap="round" stroke-linejoin="round"
+                            d="m9 15 2 2 4-4"/>
+                    </svg>
+                </x-slot:icon>
+
+                Jadwal
+            </x-sidebar.item>
+
+            <x-sidebar.item
                 :href="route(
                     'pekerja.documentation.index'
                 )"

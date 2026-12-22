@@ -136,6 +136,7 @@
         :users="$users"
     />
 
-    {{-- Modal hapus --}}
+  @if (auth()->user()->hasRole('admin'))
     <livewire:owner.users.delete />
+@endif
 </div>

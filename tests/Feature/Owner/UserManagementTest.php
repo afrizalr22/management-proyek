@@ -25,87 +25,93 @@ class UserManagementTest extends TestCase
 
     private User $owner;
 
-    protected function setUp(): void
-    {
-        parent::setUp();
+    private User $admin;
 
-        app(PermissionRegistrar::class)
-            ->forgetCachedPermissions();
+protected function setUp(): void
+{
+    parent::setUp();
 
-        foreach (
-            [
-                'owner',
-                'mandor',
-                'pekerja',
-            ] as $role
-        ) {
-            Role::findOrCreate(
-                $role,
-                'web'
-            );
-        }
+    app(PermissionRegistrar::class)
+        ->forgetCachedPermissions();
 
-        $permissions = [
-            'view-any users',
-            'view users',
-            'create users',
-            'update users',
-            'delete users',
-        ];
-
-        foreach ($permissions as $permission) {
-            Permission::findOrCreate(
-                $permission,
-                'web'
-            );
-        }
-
-        Role::findByName(
-            'owner',
-            'web'
-        )->syncPermissions($permissions);
-
-        $this->owner = $this->createUser(
-            'Owner Utama',
-            'owner@example.com',
-            'owner'
-        );
+    foreach ([
+        'owner',
+        'admin',
+        'mandor',
+        'pekerja',
+    ] as $role) {
+        Role::findOrCreate($role, 'web');
     }
 
-    public function test_owner_can_access_user_management_pages(): void
+    $permissions = [
+        'view-any users',
+        'view users',
+        'create users',
+        'update users',
+        'delete users',
+    ];
+
+    foreach ($permissions as $permission) {
+        Permission::findOrCreate($permission, 'web');
+    }
+
+    // Owner hanya memiliki hak melihat pengguna.
+    Role::findByName('owner', 'web')
+        ->syncPermissions([
+            'view-any users',
+            'view users',
+        ]);
+
+    // Admin memiliki seluruh hak pengelolaan pengguna.
+    Role::findByName('admin', 'web')
+        ->syncPermissions($permissions);
+
+    $this->owner = $this->createUser(
+        'Owner Utama',
+        'owner@example.com',
+        'owner'
+    );
+
+    $this->admin = $this->createUser(
+        'Admin Utama',
+        'admin@example.com',
+        'admin'
+    );
+}
+
+public function test_owner_can_only_view_user_management_pages(): void
+{
+    $worker = $this->createUser(
+        'Pekerja Akses',
+        'pekerja.akses@example.com',
+        'pekerja'
+    );
+
+    $this->actingAs($this->owner)
+        ->get(route('owner.users.index'))
+        ->assertOk();
+
+    $this->actingAs($this->owner)
+        ->get(route('owner.users.show', $worker))
+        ->assertOk()
+        ->assertSee('Pekerja Akses');
+
+    $this->actingAs($this->owner)
+        ->get(route('admin.users.create'))
+        ->assertForbidden();
+
+    $this->actingAs($this->owner)
+        ->get(route('admin.users.edit', $worker))
+        ->assertForbidden();
+}
+
+    public function test_owner_has_no_user_mutation_permissions(): void
     {
-        $worker = $this->createUser(
-            'Pekerja Akses',
-            'pekerja.akses@example.com',
-            'pekerja'
-        );
+        $this->assertTrue($this->owner->can('view users'));
 
-        $this->actingAs($this->owner)
-            ->get(route('owner.users.index'))
-            ->assertOk();
-
-        $this->actingAs($this->owner)
-            ->get(route('owner.users.create'))
-            ->assertOk();
-
-        $this->actingAs($this->owner)
-            ->get(
-                route(
-                    'owner.users.show',
-                    $worker
-                )
-            )
-            ->assertOk()
-            ->assertSee('Pekerja Akses');
-
-        $this->actingAs($this->owner)
-            ->get(
-                route(
-                    'owner.users.edit',
-                    $worker
-                )
-            )
-            ->assertOk();
+        $this->assertFalse($this->owner->can('create users'));
+        $this->assertFalse($this->owner->can('update users'));
+        $this->assertFalse($this->owner->can('delete users'));
     }
 
     public function test_non_owner_cannot_access_owner_user_routes(): void
@@ -119,13 +125,13 @@ class UserManagementTest extends TestCase
         foreach (
             [
                 route('owner.users.index'),
-                route('owner.users.create'),
+                route('admin.users.create'),
                 route(
                     'owner.users.show',
                     $worker
                 ),
                 route(
-                    'owner.users.edit',
+                    'admin.users.edit',
                     $worker
                 ),
             ] as $url
@@ -138,7 +144,7 @@ class UserManagementTest extends TestCase
 
     public function test_owner_can_create_mandor_account(): void
     {
-        Livewire::actingAs($this->owner)
+        Livewire::actingAs($this->admin)
             ->test(Create::class)
             ->set('name', '  Mandor Baru  ')
             ->set(
@@ -195,7 +201,7 @@ class UserManagementTest extends TestCase
 
     public function test_duplicate_email_and_invalid_password_are_rejected(): void
     {
-        Livewire::actingAs($this->owner)
+        Livewire::actingAs($this->admin)
             ->test(Create::class)
             ->set('name', 'Pengguna Duplikat')
             ->set(
@@ -223,7 +229,7 @@ class UserManagementTest extends TestCase
         );
     }
 
-    public function test_owner_can_update_user_without_changing_password(): void
+    public function test_admin_can_update_user_without_changing_password(): void
     {
         $worker = $this->createUser(
             'Pekerja Lama',
@@ -235,7 +241,7 @@ class UserManagementTest extends TestCase
 
         $oldPassword = $worker->password;
 
-        Livewire::actingAs($this->owner)
+        Livewire::actingAs($this->admin)
             ->test(
                 Edit::class,
                 [
@@ -307,7 +313,7 @@ class UserManagementTest extends TestCase
         $originalPassword =
             $worker->password;
 
-        Livewire::actingAs($this->owner)
+        Livewire::actingAs($this->admin)
             ->test(
                 Edit::class,
                 [
@@ -369,134 +375,20 @@ class UserManagementTest extends TestCase
             $worker->hasRole('pekerja')
         );
     }
-
-    public function test_owner_cannot_change_own_role_or_deactivate_own_account(): void
+    public function test_owner_cannot_edit_own_account(): void
     {
-        Livewire::actingAs($this->owner)
-            ->test(
-                Edit::class,
-                [
-                    'user' => $this->owner,
-                ]
-            )
-            ->set('role', 'mandor')
-            ->call('updateUser')
-            ->assertHasErrors([
-                'role',
-            ]);
-
-        Livewire::actingAs($this->owner)
-            ->test(
-                Edit::class,
-                [
-                    'user' => $this->owner,
-                ]
-            )
-            ->set('status', 'inactive')
-            ->call('updateUser')
-            ->assertHasErrors([
-                'status',
-            ]);
-
-        $this->owner->refresh();
-
-        $this->assertSame(
-            'active',
-            $this->owner->status
-        );
-
-        $this->assertTrue(
-            $this->owner->hasRole('owner')
-        );
+        $this->actingAs($this->owner)
+            ->get(route('admin.users.edit', $this->owner))
+            ->assertForbidden();
     }
 
+    public function test_admin_cannot_edit_owner_account(): void
+    {
+        $this->actingAs($this->admin)
+            ->get(route('admin.users.edit', $this->owner))
+            ->assertForbidden();
+    }
 
-public function test_last_active_owner_cannot_be_changed_by_authorized_operator(): void
-{
-    /*
-    |--------------------------------------------------------------------------
-    | Buat Owner kedua sebagai Operator
-    |--------------------------------------------------------------------------
-    */
-
-    $operator = $this->createUser(
-        'Operator Owner',
-        'operator.owner@example.com',
-        'owner'
-    );
-
-    /*
-    |--------------------------------------------------------------------------
-    | Operator membuka halaman Edit Owner pertama
-    |--------------------------------------------------------------------------
-    */
-
-    $component = Livewire::actingAs($operator)
-        ->test(
-            Edit::class,
-            [
-                'user' => $this->owner,
-            ]
-        );
-
-    /*
-    |--------------------------------------------------------------------------
-    | Simulasikan Owner kedua menjadi tidak aktif
-    |--------------------------------------------------------------------------
-    |
-    | Setelah kondisi ini, Owner pertama menjadi satu-satunya
-    | Owner yang masih aktif.
-    |
-    */
-
-    $operator->update([
-        'status' => 'inactive',
-    ]);
-
-    /*
-    |--------------------------------------------------------------------------
-    | Percobaan mengubah role Owner terakhir
-    |--------------------------------------------------------------------------
-    */
-
-    $component
-        ->set('role', 'pekerja')
-        ->call('updateUser')
-        ->assertHasErrors([
-            'role',
-        ]);
-
-    /*
-    |--------------------------------------------------------------------------
-    | Percobaan menonaktifkan Owner terakhir
-    |--------------------------------------------------------------------------
-    */
-
-    $component
-        ->set('role', 'owner')
-        ->set('status', 'inactive')
-        ->call('updateUser')
-        ->assertHasErrors([
-            'status',
-        ]);
-
-    /*
-    |--------------------------------------------------------------------------
-    | Pastikan Owner pertama tetap aman
-    |--------------------------------------------------------------------------
-    */
-
-    $this->owner->refresh();
-
-    $this->assertSame(
-        'active',
-        $this->owner->status
-    );
-
-    $this->assertTrue(
-        $this->owner->hasRole('owner')
-    );
-}
 
 
     public function test_mandor_with_active_project_cannot_be_deactivated_or_change_role(): void
@@ -509,7 +401,7 @@ public function test_last_active_owner_cannot_be_changed_by_authorized_operator(
 
         $this->createProject($mandor);
 
-        Livewire::actingAs($this->owner)
+        Livewire::actingAs($this->admin)
             ->test(
                 Edit::class,
                 [
@@ -522,7 +414,7 @@ public function test_last_active_owner_cannot_be_changed_by_authorized_operator(
                 'status',
             ]);
 
-        Livewire::actingAs($this->owner)
+        Livewire::actingAs($this->admin)
             ->test(
                 Edit::class,
                 [
@@ -557,12 +449,12 @@ public function test_last_active_owner_cannot_be_changed_by_authorized_operator(
         ProjectWorker::query()->create([
             'project_id' => $project->id,
             'worker_id' => $worker->id,
-            'assigned_by' => $this->owner->id,
+            'assigned_by' => $this->admin->id,
             'status' => 'active',
             'joined_at' => '2026-09-21',
         ]);
 
-        Livewire::actingAs($this->owner)
+        Livewire::actingAs($this->admin)
             ->test(
                 Edit::class,
                 [
@@ -575,7 +467,7 @@ public function test_last_active_owner_cannot_be_changed_by_authorized_operator(
                 'status',
             ]);
 
-        Livewire::actingAs($this->owner)
+        Livewire::actingAs($this->admin)
             ->test(
                 Edit::class,
                 [
@@ -597,7 +489,7 @@ public function test_last_active_owner_cannot_be_changed_by_authorized_operator(
             'pekerja'
         );
 
-        Livewire::actingAs($this->owner)
+        Livewire::actingAs($this->admin)
             ->test(Delete::class)
             ->call(
                 'openModal',
@@ -618,32 +510,30 @@ public function test_last_active_owner_cannot_be_changed_by_authorized_operator(
             ]
         );
     }
-
-    public function test_current_account_and_last_owner_cannot_be_deleted(): void
+    public function test_admin_cannot_delete_last_active_owner(): void
     {
-        Livewire::actingAs($this->owner)
+        Livewire::actingAs($this->admin)
             ->test(Delete::class)
-            ->call(
-                'openModal',
-                $this->owner->id
-            )
+            ->call('openModal', $this->owner->id)
             ->assertSet('showModal', true)
             ->assertSet(
                 'blockers',
-                fn (array $blockers): bool => count($blockers) >= 2
+                fn (array $blockers): bool => collect($blockers)
+                    ->contains(
+                        fn (array $blocker): bool =>
+                            $blocker['label'] === 'Owner aktif terakhir'
+                    )
             )
             ->call('deleteUser')
             ->assertHasErrors([
                 'delete',
             ]);
 
-        $this->assertDatabaseHas(
-            'users',
-            [
-                'id' => $this->owner->id,
-            ]
-        );
+        $this->assertDatabaseHas('users', [
+            'id' => $this->owner->id,
+        ]);
     }
+
 
     public function test_user_with_project_history_cannot_be_deleted(): void
     {
@@ -658,7 +548,7 @@ public function test_last_active_owner_cannot_be_changed_by_authorized_operator(
             'completed'
         );
 
-        Livewire::actingAs($this->owner)
+        Livewire::actingAs($this->admin)
             ->test(Delete::class)
             ->call(
                 'openModal',
@@ -781,7 +671,7 @@ public function test_last_active_owner_cannot_be_changed_by_authorized_operator(
     $task->workers()->attach($firstWorker->id);
 
     // Modal dibuka sebelum anggota kedua memiliki relasi.
-    $component = Livewire::actingAs($this->owner)
+    $component = Livewire::actingAs($this->admin)
         ->test(Delete::class)
         ->call('openModal', $secondWorker->id)
         ->assertSet('blockers', []);
@@ -823,7 +713,7 @@ public function test_last_active_owner_cannot_be_changed_by_authorized_operator(
     ]);
 
     // Modal yang baru dibuka juga harus langsung menampilkan penghalang.
-    Livewire::actingAs($this->owner)
+    Livewire::actingAs($this->admin)
         ->test(Delete::class)
         ->call('openModal', $secondWorker->id)
         ->assertSet(

@@ -87,7 +87,7 @@
 
         @can('update users')
             <a
-                href="{{ route('owner.users.edit', [
+                href="{{ route('admin.users.edit', [
                     'user' => $user->id,
                 ]) }}"
                 wire:navigate

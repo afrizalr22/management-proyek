@@ -14,7 +14,7 @@
         <x-sidebar.group label="Administrasi">
             <x-sidebar.item
                 :href="route('owner.users.index')"
-                :active="request()->routeIs('owner.users.*')"
+                :active="request()->routeIs('owner.users.*', 'admin.users.*')"
             >
                 <x-slot:icon>
                     <svg

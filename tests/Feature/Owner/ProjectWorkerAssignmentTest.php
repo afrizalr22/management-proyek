@@ -229,13 +229,15 @@ class ProjectWorkerAssignmentTest extends TestCase
         );
     }
 
-    public function test_worker_cannot_be_active_on_two_projects(): void
+
+    public function test_worker_cannot_be_assigned_to_projects_with_overlapping_schedules(): void
     {
         $otherProject = $this->createProject(
             'on_progress',
             2
         );
 
+        // Kedua proyek memiliki periode 21 September–21 Oktober 2026.
         $this->createAssignment(
             $otherProject,
             $this->worker
@@ -265,6 +267,59 @@ class ProjectWorkerAssignmentTest extends TestCase
             ]
         );
     }
+
+    public function test_worker_can_be_assigned_to_projects_with_non_overlapping_schedules(): void
+    {
+        $otherProject = $this->createProject(
+            'on_progress',
+            2
+        );
+
+        // Proyek pertama berakhir 21 Oktober.
+        // Proyek kedua dimulai 22 Oktober.
+        $otherProject->update([
+            'start_date' => '2026-10-22',
+            'end_date' => '2026-11-21',
+        ]);
+
+        $this->createAssignment(
+            $otherProject,
+            $this->worker
+        );
+
+        $this->manageWorkersComponent()
+            ->set(
+                'selectedWorkerIds',
+                [
+                    $this->worker->id,
+                ]
+            )
+            ->set(
+                'originalWorkerIds',
+                []
+            )
+            ->call('saveWorkers')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas(
+            'project_workers',
+            [
+                'project_id' => $this->project->id,
+                'worker_id' => $this->worker->id,
+                'status' => 'active',
+            ]
+        );
+
+        $this->assertDatabaseHas(
+            'project_workers',
+            [
+                'project_id' => $otherProject->id,
+                'worker_id' => $this->worker->id,
+                'status' => 'active',
+            ]
+        );
+    }
+
 
     public function test_worker_with_active_task_cannot_be_removed(): void
     {

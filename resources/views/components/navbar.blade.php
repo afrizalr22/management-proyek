@@ -81,7 +81,7 @@
             'Project Monitoring',
         ],
 
-        request()->routeIs('owner.users.*') => [
+        request()->routeIs('admin.users.*') => [
             'Pengaturan',
             'User Management',
         ],

@@ -10,15 +10,17 @@
             </p>
         </div>
 
-        <div class="shrink-0">
-            <a
-                href="{{ route('owner.users.create') }}"
-                wire:navigate
-            >
-                <x-ui.button variant="primary">
-                    Tambah Pengguna
-                </x-ui.button>
-            </a>
-        </div>
+        @if (auth()->user()->hasRole('admin'))
+    <div class="shrink-0">
+        <a
+            href="{{ route('admin.users.create') }}"
+            wire:navigate
+        >
+            <x-ui.button variant="primary">
+                Tambah Pengguna
+            </x-ui.button>
+        </a>
+    </div>
+@endif
     </div>
 </x-ui.info-card>

@@ -120,9 +120,9 @@ class Index extends Component
             ]);
         });
 
-        session()->flash(
-            'success',
-            'Task berhasil dimulai.'
+        $this->dispatch(
+            'task-started',
+            message: 'Task berhasil dimulai.'
         );
 
         $this->resetPage();
